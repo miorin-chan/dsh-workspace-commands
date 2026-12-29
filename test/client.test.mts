@@ -38,7 +38,7 @@ const command: Command = {
   argv: ['npm', 'run', 'build'], detail: 'tsc', internal: false,
 }
 
-function setup(t: TestContext) {
+function setup(t: TestContext, running = false) {
   const dom = installDomEnvironment({ fromUrl: import.meta.url })
   const opened: string[] = []
   const mounted = { sessionId: 's1' }
@@ -65,7 +65,7 @@ function setup(t: TestContext) {
     requests.push(input)
     const { action, dir, cursor } = input
     const root = '/sample'
-    const status = requests.some(r => r.action === 'run') ? 'success' as const : 'failed' as const
+    const status = running ? 'running' as const : requests.some(r => r.action === 'run') ? 'success' as const : 'failed' as const
     const runs = [{ id: 'r1', command: current, status, output: 'Build output', code: status === 'success' ? 0 : 1, started: 0, ended: 2 }]
     const result: Reply = action === 'workspace' ? { ok: true, root, runs }
       : action === 'search' ? { ok: true, runs, batch: { commands: cursor ? [nested] : [current], cursor: cursor ? undefined : 'next', oversized: false } }
@@ -91,7 +91,9 @@ function setup(t: TestContext) {
   return { ctx, roots, click, mounted, binding, append, focus, opened, requests, current }
 }
 
-const utility = { sessionId: 's1', useDocumentPortal: () => ({ children }: { children: unknown }) => children,
+// DSH creates one portal component per document, stable across header preference updates.
+const Portal = ({ children }: { children: unknown }) => children
+const utility = { sessionId: 's1', useDocumentPortal: () => Portal,
   useSession: (select: (session: { cwd: string }) => unknown) => select({ cwd: '/sample' }) }
 
 test('the empty session offers commands above the composer until the normal header takes over', async t => {
@@ -168,6 +170,32 @@ test('output appends only to its visible session, and a refused draft edit keeps
   assert.ok(target === binding)
   assert.equal(options.whenDraftExists, 'append')
   assert.match(options.prompt, /Build output/)
+})
+
+test('editing a running task keeps the output mounted and syncs both settings without process actions', async t => {
+  const { ctx, roots, click, requests } = setup(t, true)
+  await roots.mountSlotAsync(ctx.slots.require(header), { locale: ctx.locale, ownerProps: utility })
+  await roots.mountSlotAsync(ctx.slots.require(tab), {
+    locale: ctx.locale, ownerProps: { ...utility, useTabInfo: () => ({ tab: { visible: true } }) },
+  })
+  await click('[data-compact=false] .dwc-row [aria-label="Review command"]')
+  const log = document.querySelector('[data-compact=false] .dwc-output')
+  assert.equal(log?.textContent, 'Build output')
+  await click('.dwc-check input:not(.dwc-shortcut)')
+  await click('.dwc-shortcut')
+  assert.ok(document.querySelector('.dsh-wc-run'))
+  await click('.dsh-wc-toggle')
+  await click('.dsh-wc-menu .dwc-row:not(.dwc-shortcut-row) .dwc-launch')
+  const menuLog = document.querySelector('.dsh-wc-menu .dwc-output')
+  assert.ok(menuLog)
+  assert.equal(document.querySelectorAll('.dsh-wc-menu .dwc-check input:checked').length, 2)
+  await click('.dsh-wc-menu .dwc-shortcut')
+  await click('.dsh-wc-menu .dwc-check input:not(.dwc-shortcut)')
+  assert.ok(!document.querySelector('[data-compact=false] input:checked,.dsh-wc-run'))
+  assert.ok(log === document.querySelector('[data-compact=false] .dwc-output'))
+  assert.ok(menuLog === document.querySelector('.dsh-wc-menu .dwc-output'))
+  assert.ok(document.querySelector('[data-compact=false] .dwc-action.dwc-failed'))
+  assert.ok(!requests.some(r => r.action === 'run' || r.action === 'stop'))
 })
 
 test('only expanded folders load, cached reopen costs nothing and explicit search reaches unopened folders', async t => {

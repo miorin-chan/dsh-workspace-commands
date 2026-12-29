@@ -76,15 +76,15 @@ function Detail({ page, props, pending, launch, back }: {
       h('div', { className: 'dwc-caption' }, `${t('directory')} · ${directory}`, h('br'), `${t('source')} · ${cmd.source}`),
       run ? h(Output, { run, t }) : h(React.Fragment, null,
         cmd.detail && h('code', null, cmd.detail),
-        h('div', null, t('warning')),
-        !requiresReview(cmd) && h('label', { className: 'dwc-check' },
-          h('input', { type: 'checkbox', checked: isApproved(prefs, cmd), onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-            updatePreferences(root, old => setApproval(old, cmd, e.target.checked)) }), t('remember')),
-        h('label', { className: 'dwc-check' },
-          h('input', { type: 'checkbox', className: 'dwc-shortcut', checked: prefs.shortcut === cmd.id,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => updatePreferences(root, old => ({
-              ...old, shortcut: e.target.checked ? cmd.id : undefined,
-            })) }), t('shortcut'))),
+        h('div', null, t('warning'))),
+      !requiresReview(cmd) && h('label', { className: 'dwc-check' },
+        h('input', { type: 'checkbox', checked: isApproved(prefs, cmd), onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          updatePreferences(root, old => setApproval(old, cmd, e.target.checked)) }), t('remember')),
+      h('label', { className: 'dwc-check' },
+        h('input', { type: 'checkbox', className: 'dwc-shortcut', checked: prefs.shortcut === cmd.id,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => updatePreferences(root, old => ({
+            ...old, shortcut: e.target.checked ? cmd.id : undefined,
+          })) }), t('shortcut')),
       h('div', { className: 'dwc-actions' },
         run && h('button', { className: 'dwc-action', onClick: () => share(outputText(run, directory, t)) }, t('share')),
         run?.status === 'running'
@@ -160,24 +160,27 @@ function Workspace(props: ViewProps) {
     } else return
     e.preventDefault(); e.stopPropagation()
   }
+  function review(cmd: Command) {
+    const run = runs.find(item => item.status === 'running' && item.command.id === cmd.id)
+    setPage(run ? { kind: 'output', run } : { kind: 'review', command: cmd })
+  }
   function row(cmd: Command, section: string) {
     const key = JSON.stringify([section, cmd.id, cmd.revision])
     visible.push({ key, command: cmd })
     const pinned = prefs.pinned.includes(cmd.id)
     const latest = runs.find(run => run.command.id === cmd.id)
     const running = latest?.status === 'running'
-    const review = () => setPage({ kind: 'review', command: cmd })
     const label = `${cmd.dir} · ${invocation(cmd)}`
     return h('div', { key: cmd.id, className: 'dwc-row', 'data-active': key === active,
-      onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); review() } },
+      onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); review(cmd) } },
       h('button', { className: 'dwc-launch', title: label, disabled: pending || loading,
         'aria-label': `${t(running ? 'output' : 'run')} ${label}`, onClick: () => launch(cmd) },
         glyph(running ? 'running' : 'run'), h('span', { className: 'dwc-short dwc-grow' }, cmd.name),
         h('small', { className: 'dwc-short', dir: 'rtl' }, h('bdi', { dir: 'ltr' },
           section.startsWith('dir:') || cmd.dir === '.' ? cmd.tool : `${cmd.dir} · ${cmd.tool}`))),
-      latest && icon(latest.status, `${t('output')} · ${t(latest.status)}`, () => setPage({ kind: 'output', run: latest }), `dwc-${latest.status}`),
-      running ? icon('stop', t('stop'), () => props.stop(latest), 'dwc-failed')
-        : icon('review', t('review'), review, 'dwc-quiet', `${t('review')} · ${t(prefs.shortcut === cmd.id ? 'removeShortcut' : 'shortcut')}`),
+      latest && !running && icon(latest.status, `${t('output')} · ${t(latest.status)}`, () => setPage({ kind: 'output', run: latest }), `dwc-${latest.status}`),
+      icon('review', t('review'), () => review(cmd), 'dwc-quiet', `${t('review')} · ${t(prefs.shortcut === cmd.id ? 'removeShortcut' : 'shortcut')}`),
+      running && icon('stop', t('stop'), () => props.stop(latest), 'dwc-failed'),
       icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, old => ({ ...old, pinned: toggle(old.pinned, cmd.id) })), pinned ? 'dwc-pinned' : 'dwc-quiet'))
   }
   function header(label: string, count: number | undefined, key: string, open: boolean) {
@@ -240,7 +243,7 @@ function Workspace(props: ViewProps) {
       h('div', { ref: list, className: 'dwc-scroll' },
         compact && shortcut && !query.trim() && h('div', { className: 'dwc-row dwc-shortcut-row' },
           h('button', { className: 'dwc-launch', title: `${t('review')} · ${shortcut.dir}`, disabled: !shortcutCommand,
-            onClick: () => { if (shortcutCommand) setPage({ kind: 'review', command: shortcutCommand }) } },
+            onClick: () => { if (shortcutCommand) review(shortcutCommand) } },
           glyph('review'), h('span', { className: 'dwc-short dwc-grow' }, shortcut.name),
           h('small', { className: 'dwc-short' }, shortcut.dir)),
           icon('pin', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')),

@@ -31,6 +31,8 @@ Disable or remove it in **Plugins**.
    The shortcut still asks for confirmation unless you select **Skip confirmation for this command in this workspace**.
    Publishing and destructive operations flagged by name or summary always require confirmation.
 5. Stop or rerun a command, or click its status icon to see the last result.
+   Click a running command or **…** to change the shortcut and future confirmation preferences below the output.
+   The current process keeps running.
    **Add output to draft** appends the invocation, path, status and up to the last 8,000 characters.
    Review sensitive information before sending.
 
