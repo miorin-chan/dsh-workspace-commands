@@ -9,7 +9,7 @@ const paths = {
   search: 'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M12.5 12.5 18 18',
   refresh: 'M17 8a7 7 0 1 0 0 4 M17 3v5h-5',
   pin: 'm6 3 8 0-1 6 3 3v1H4v-1l3-3Z M10 13v5',
-  run: 'M5 3 16 10 5 17Z', stop: 'M4 4h12v12H4z', review: 'M4 10h.3M10 10h.3M16 10h.3',
+  run: 'M5 3 16 10 5 17Z', stop: 'M4 4h12v12H4z',
   running: 'M17 10a7 7 0 1 1-7-7 M10 6v4l3 2', success: 'm3 10 5 5 9-10',
   failed: 'm5 5 10 10m0-10L5 15', stopped: 'M5 5h10v10H5z',
   right: 'm8 5 5 5-5 5', down: 'm5 8 5 5 5-5', back: 'm12 4-6 6 6 6',
@@ -18,11 +18,11 @@ const paths = {
 type Glyph = keyof typeof paths
 function glyph(name: Glyph, filled = false) {
   return h('svg', { viewBox: '0 0 20 20', width: 15, height: 15, fill: filled ? 'currentColor' : 'none',
-    stroke: 'currentColor', strokeWidth: name === 'review' ? 3 : 1.65, strokeLinecap: 'round',
+    stroke: 'currentColor', strokeWidth: 1.65, strokeLinecap: 'round',
     strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: paths[name] }))
 }
-function icon(name: Glyph, label: string, onClick: () => void, style = '', title = label) {
-  return h('button', { type: 'button', className: `dwc-icon ${style}`, title, 'aria-label': label, onClick }, glyph(name, style === 'dwc-pinned'))
+function icon(name: Glyph, label: string, onClick: () => void, style = '') {
+  return h('button', { type: 'button', className: `dwc-icon ${style}`, title: label, 'aria-label': label, onClick }, glyph(name, style === 'dwc-pinned'))
 }
 
 type T = ViewProps['t']
@@ -155,7 +155,7 @@ function Workspace(props: ViewProps) {
       else if (e.key === 'ArrowUp') setActive(visible[index <= 0 ? visible.length - 1 : index - 1].key)
       else if (e.key === 'Enter' && !e.repeat) {
         const cmd = visible[index]?.command
-        if (cmd) void launch(cmd)
+        if (cmd) review(cmd)
       } else return
     } else return
     e.preventDefault(); e.stopPropagation()
@@ -167,21 +167,29 @@ function Workspace(props: ViewProps) {
   function row(cmd: Command, section: string) {
     const key = JSON.stringify([section, cmd.id, cmd.revision])
     visible.push({ key, command: cmd })
+    const shortcut = section === 'shortcut'
     const pinned = prefs.pinned.includes(cmd.id)
     const latest = runs.find(run => run.command.id === cmd.id)
     const running = latest?.status === 'running'
     const label = `${cmd.dir} · ${invocation(cmd)}`
-    return h('div', { key: cmd.id, className: 'dwc-row', 'data-active': key === active,
+    const action = `${t(running ? 'output' : 'run')} · ${label}`
+    return h('div', { key: cmd.id, className: shortcut ? 'dwc-row dwc-shortcut-row' : 'dwc-row', 'data-active': key === active,
       onContextMenu: (event: React.MouseEvent) => { event.preventDefault(); review(cmd) } },
-      h('button', { className: 'dwc-launch', title: label, disabled: pending || loading,
-        'aria-label': `${t(running ? 'output' : 'run')} ${label}`, onClick: () => launch(cmd) },
-        glyph(running ? 'running' : 'run'), h('span', { className: 'dwc-short dwc-grow' }, cmd.name),
+      running ? icon('running', action, () => review(cmd), 'dwc-running')
+        : h('button', { type: 'button', className: 'dwc-launch', title: action, disabled: pending || loading,
+            'aria-label': action, onClick: () => launch(cmd) }, glyph('run')),
+      h('button', { type: 'button', className: 'dwc-detail', title: label,
+        'aria-label': `${t('review')} · ${label}`, onClick: () => review(cmd) },
+        h('span', { className: 'dwc-short dwc-grow' }, cmd.name),
         h('small', { className: 'dwc-short', dir: 'rtl' }, h('bdi', { dir: 'ltr' },
           section.startsWith('dir:') || cmd.dir === '.' ? cmd.tool : `${cmd.dir} · ${cmd.tool}`))),
       latest && !running && icon(latest.status, `${t('output')} · ${t(latest.status)}`, () => setPage({ kind: 'output', run: latest }), `dwc-${latest.status}`),
-      icon('review', t('review'), () => review(cmd), 'dwc-quiet', `${t('review')} · ${t(prefs.shortcut === cmd.id ? 'removeShortcut' : 'shortcut')}`),
       running && icon('stop', t('stop'), () => props.stop(latest), 'dwc-failed'),
-      icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, old => ({ ...old, pinned: toggle(old.pinned, cmd.id) })), pinned ? 'dwc-pinned' : 'dwc-quiet'))
+      shortcut ? removeShortcut()
+        : icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, old => ({ ...old, pinned: toggle(old.pinned, cmd.id) })), pinned ? 'dwc-pinned' : 'dwc-quiet'))
+  }
+  function removeShortcut() {
+    return icon('pin', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')
   }
   function header(label: string, count: number | undefined, key: string, open: boolean) {
     return h('button', { className: 'dwc-group', 'aria-expanded': open, onClick: () => {
@@ -218,12 +226,16 @@ function Workspace(props: ViewProps) {
     return h('section', { key, 'data-folder': dir }, header(label, undefined, key, open),
       open && h('div', { className: depth < 5 ? 'dwc-indent' : undefined }, content()))
   }
+  const shortcut = compact && !page && !query.trim() && prefs.shortcut && commandRef(prefs.shortcut)
+  const shortcutCommand = shortcut && (commands.find(cmd => cmd.id === prefs.shortcut)
+    ?? runs.find(run => run.status === 'running' && run.command.id === prefs.shortcut)?.command)
+  const shortcutRow = shortcut && (shortcutCommand ? row(shortcutCommand, 'shortcut')
+    : h('div', { className: 'dwc-row dwc-shortcut-row' },
+        h('span', { className: 'dwc-short dwc-grow', title: shortcut.dir }, shortcut.name), removeShortcut()))
   const sections = !page && catalog.map(section)
   const tree = !page && !compact && !query.trim() && !!root && folder('.', 0)
   const rootFolder = folders.get('.')
   const fetching = loading || [...folders.values()].includes('loading')
-  const shortcut = prefs.shortcut && commandRef(prefs.shortcut)
-  const shortcutCommand = shortcut && commands.find(cmd => cmd.id === prefs.shortcut)
   const selected = visible.find(row => row.key === active)?.command
   return h('div', { ref: node, className: 'dwc-view', 'data-compact': compact, onKeyDown: keyDown },
     h('style', null, styles),
@@ -241,12 +253,7 @@ function Workspace(props: ViewProps) {
             } })), icon('refresh', t('refresh'), props.refresh)),
       (fetching || searching) && h('progress', { 'aria-label': t(searching ? 'searchAll' : 'loading') }),
       h('div', { ref: list, className: 'dwc-scroll' },
-        compact && shortcut && !query.trim() && h('div', { className: 'dwc-row dwc-shortcut-row' },
-          h('button', { className: 'dwc-launch', title: `${t('review')} · ${shortcut.dir}`, disabled: !shortcutCommand,
-            onClick: () => { if (shortcutCommand) review(shortcutCommand) } },
-          glyph('review'), h('span', { className: 'dwc-short dwc-grow' }, shortcut.name),
-          h('small', { className: 'dwc-short' }, shortcut.dir)),
-          icon('pin', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')),
+        shortcutRow,
         compact && !shortcut && !fetching && !error && !query.trim() && !catalog.length && info(typeof rootFolder === 'string' ? rootFolder : 'quickEmpty'),
         query.trim() && !catalog[0]?.items.length ? info(searching || fetching ? 'searchAll' : 'noMatch') : sections,
         tree,

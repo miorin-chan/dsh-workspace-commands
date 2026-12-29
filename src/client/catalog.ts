@@ -79,6 +79,8 @@ export function groups(commands: Command[], runs: Run[], prefs: Preferences, com
   if (query.trim()) return [{ key: 'results', label: 'results', items: search(commands, query) }]
   const index = new Map(commands.map(cmd => [cmd.id, cmd]))
   const seen = new Set<string>()
+  // The compact view already renders the shortcut above the groups.
+  if (compact && prefs.shortcut) seen.add(prefs.shortcut)
   const unique = (commands: Command[]) => commands.filter(cmd => !seen.has(cmd.id) && seen.add(cmd.id))
   const lookup = (ids: string[]) => ids.flatMap(id => index.get(id) ?? [])
   const running = runs.filter(run => run.status === 'running').map(run => run.command)

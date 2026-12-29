@@ -30,13 +30,17 @@ export const styles = `
 .dwc-view .dwc-group { justify-content:flex-start; width:100%; font-size:12px; min-height:29px; font-weight:550; color:var(--muted); padding:0 8px }
 .dwc-view .dwc-group small { font-size:11px; font-weight:400; font-variant-numeric:tabular-nums }
 .dwc-indent { padding-left:14px }
-.dwc-row { min-height:32px; border-radius:8px; padding-right:3px }
+.dwc-row { min-height:32px; border-radius:8px; padding-inline:4px 3px; position:relative }
 .dwc-view .dwc-shortcut-row { border-bottom:1px solid var(--line); border-radius:0; margin-bottom:4px; padding-bottom:4px }
-.dwc-view .dwc-launch { justify-content:flex-start; padding:0 5px 0 9px; flex:1; min-height:32px }
-.dwc-launch span { font-weight:500 }
-.dwc-launch small { flex:0 3 auto; max-width:55%; color:var(--muted); font-size:12px; text-align:right }
-.dwc-launch svg { color:var(--muted) }
-.dwc-row[data-active=true] .dwc-launch svg, .dwc-view .dwc-pinned, .dwc-view .dwc-running { color:var(--accent) }
+.dwc-view .dwc-launch, .dwc-view .dwc-row .dwc-running { flex:none; width:24px; height:24px; min-height:24px; border-radius:6px }
+.dwc-view .dwc-launch { background:var(--soft); color:var(--muted) }
+.dwc-launch svg { width:13px; height:13px }
+.dwc-view .dwc-detail { justify-content:flex-start; padding:0 5px; flex:1; min-height:32px }
+.dwc-detail::after { content:''; position:absolute; inset:0; border-radius:8px }
+.dwc-row > .dwc-icon, .dwc-row > .dwc-launch { position:relative; z-index:1 }
+.dwc-detail span { font-weight:500 }
+.dwc-detail small { flex:0 3 auto; max-width:55%; color:var(--muted); font-size:12px; text-align:right }
+.dwc-view .dwc-pinned, .dwc-view .dwc-running { color:var(--accent) }
 .dwc-view .dwc-success { color:var(--dsw-alias-state-success-primary) }
 .dwc-view .dwc-failed { color:var(--dsw-alias-state-error-primary) }
 .dwc-info { padding:10px; font-size:12px; color:var(--muted) }
@@ -52,13 +56,13 @@ export const styles = `
 .dwc-view .dwc-primary { background:var(--fg); color:var(--dsw-alias-bg-base) }
 @media (hover: hover) {
   .dwc-view button:not(:disabled):hover, .dwc-row:hover { background:var(--soft) }
-  .dwc-view .dwc-launch:not(:disabled):hover { background:transparent }
-  .dwc-row:hover .dwc-launch svg { color:var(--accent) }
+  .dwc-view .dwc-detail:not(:disabled):hover { background:transparent }
+  .dwc-view .dwc-launch:not(:disabled):hover { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent) }
   .dwc-row:not(:hover,:focus-within) .dwc-quiet { opacity:0 }
   .dwc-view .dwc-primary:not(:disabled):hover { background:var(--fg); opacity:.85 }
 }
 .dwc-view .dwc-check { display:flex; gap:7px; font-size:12px; align-items:center; cursor:pointer }
 .dwc-view input[type=checkbox] { accent-color:var(--accent); flex:none; appearance:auto }
 .dwc-view progress { width:100%; height:3px; accent-color:var(--accent); flex:none }
-@container (width < 300px) { .dwc-view .dwc-icon { width:24px } .dwc-view .dwc-launch { gap:5px; padding-left:4px } .dwc-indent { padding-left:6px } }
+@container (width < 300px) { .dwc-view .dwc-icon { width:24px } .dwc-view .dwc-detail { gap:5px } .dwc-indent { padding-left:6px } }
 `

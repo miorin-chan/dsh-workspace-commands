@@ -20,10 +20,10 @@ Disable or remove it in **Plugins**.
 2. Choose **All commands** to browse the right sidebar.
    Each folder loads when you expand it. Search by project, tool or command, such as `web build`.
    Matches appear as the search reaches more folders.
-   Use the arrow keys to select a command and Enter to open it.
+   Use the arrow keys to select a command and Enter to view its details.
    Escape goes back. Refresh after edits.
-3. Click the pin icon to keep a favorite in the menu.
-   Right-click a command or click **…** to review or copy it.
+3. Click the small play button at the start of a row to run the command.
+   Click the row to review or copy the command. The pin icon keeps a favorite in the menu.
    Select **Pin to the run button**. Each workspace has one shortcut.
    Select another command to replace it or clear the checkbox to remove it.
    Click the left side to run the command or the arrow on the right to open or close the menu.
@@ -31,7 +31,7 @@ Disable or remove it in **Plugins**.
    The shortcut still asks for confirmation unless you select **Skip confirmation for this command in this workspace**.
    Publishing and destructive operations flagged by name or summary always require confirmation.
 5. Stop or rerun a command, or click its status icon to see the last result.
-   Click a running command or **…** to change the shortcut and future confirmation preferences below the output.
+   Click a running command to change the shortcut and future confirmation preferences below the output.
    The current process keeps running.
    **Add output to draft** appends the invocation, path, status and up to the last 8,000 characters.
    Review sensitive information before sending.
