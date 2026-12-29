@@ -23,15 +23,19 @@ Disable or remove it in **Plugins**.
    Use the arrow keys to select a command and Enter to view its details.
    Escape goes back. Refresh after edits.
 3. Click the small play button at the start of a row to run the command.
-   Click the row to review or copy the command. The pin icon keeps a favorite in the menu.
-   Click **Pin to the run button**. Each workspace has one shortcut.
-   Click **Replace run button shortcut** on another command or **Unpin from the run button** on the current one.
-   Click the left side to run the command or the arrow on the right to open or close the menu.
-4. Pinning and confirmation settings save immediately, even if you leave without running the command.
-   The shortcut still asks for confirmation unless you select **Skip confirmation for this command in this workspace**.
-   Publishing and destructive operations flagged by name or summary always require confirmation.
+   Click the row to review or copy the command.
+   The pin icon keeps a favorite in the menu.
+4. Review the directory and source, then use the icons on the right of the title bar.
+   Changes save immediately.
+   - The **bell** controls confirmation.
+     A slashed bell means this command skips confirmation in this workspace.
+     Click again to restore it. Commands flagged as sensitive always require confirmation and have no bell.
+   - The **bookmark** sets the workspace’s single run button shortcut.
+     Click another command’s bookmark to replace it, or click the filled bookmark to remove it.
+     The left side of the run button runs the command.
+     The arrow on the right opens or closes the menu.
 5. Stop or rerun a command, or click its status icon to see the last result.
-   Click a running command to change the shortcut and future confirmation preferences below the output.
+   Click a running command to adjust both settings in the title bar above the output.
    The current process keeps running.
    **Add output to draft** appends the invocation, path, status and up to the last 8,000 characters.
    Review sensitive information before sending.

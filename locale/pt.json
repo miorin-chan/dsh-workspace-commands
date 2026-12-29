@@ -46,6 +46,7 @@
     "copied": "Copiado",
     "warning": "Os scripts usam suas permissões locais fora do ambiente isolado do agente. Execute apenas comandos de projetos confiáveis.",
     "remember": "Não pedir confirmação para este comando neste espaço de trabalho",
+    "restoreConfirmation": "Voltar a pedir confirmação antes de executar o comando",
     "output": "Saída",
     "noOutput": "Sem saída",
     "share": "Adicionar saída ao rascunho",

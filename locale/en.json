@@ -47,6 +47,7 @@
     "copied": "Copied",
     "warning": "Project scripts run outside the agent sandbox with your local user permissions. Only run projects you trust.",
     "remember": "Skip confirmation for this command in this workspace",
+    "restoreConfirmation": "Ask before running this command again",
     "output": "Output",
     "noOutput": "No output",
     "share": "Add output to draft",

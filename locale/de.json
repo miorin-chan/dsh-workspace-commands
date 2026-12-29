@@ -46,6 +46,7 @@
     "copied": "Kopiert",
     "warning": "Skripte laufen mit Ihren lokalen Benutzerrechten außerhalb der Agent-Sandbox. Führen Sie nur Befehle aus vertrauenswürdigen Projekten aus.",
     "remember": "Diesen Befehl in diesem Arbeitsbereich nicht mehr bestätigen",
+    "restoreConfirmation": "Vor dem Ausführen wieder nachfragen",
     "output": "Ausgabe",
     "noOutput": "Keine Ausgabe",
     "share": "Ausgabe in Entwurf einfügen",

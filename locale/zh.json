@@ -47,6 +47,7 @@
     "copied": "已复制",
     "warning": "项目脚本将以本机用户权限运行，不受智能体沙箱限制。仅运行可信项目的命令。",
     "remember": "在此工作区不再确认这条命令",
+    "restoreConfirmation": "恢复运行前确认",
     "output": "输出",
     "noOutput": "暂无输出",
     "share": "将输出加入草稿",

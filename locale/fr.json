@@ -46,6 +46,7 @@
     "copied": "Copiée",
     "warning": "Les scripts s’exécutent avec vos droits locaux hors du bac à sable de l’agent. N’exécutez que des commandes de projets de confiance.",
     "remember": "Ne plus confirmer cette commande dans cet espace de travail",
+    "restoreConfirmation": "Redemander confirmation avant l’exécution",
     "output": "Sortie",
     "noOutput": "Aucune sortie",
     "share": "Ajouter la sortie au brouillon",

@@ -22,6 +22,9 @@ export const styles = `
 .dwc-view .dwc-head, .dwc-view .dwc-row, .dwc-view .dwc-actions { display:flex; align-items:center; min-width:0 }
 .dwc-head { padding:5px 8px; gap:5px; border-bottom:1px solid var(--line); flex:none }
 .dwc-head strong { font-weight:550 }
+.dwc-title .dwc-name { display:flex; align-items:baseline; gap:7px }
+.dwc-name small { flex:none; color:var(--muted); font-size:12px }
+.dwc-title .dwc-icon[aria-pressed=true] { color:var(--accent) }
 .dwc-view .dwc-search { display:flex; align-items:center; flex:1; min-width:0; gap:8px; padding:0 7px; color:var(--muted); height:30px; border-radius:7px }
 .dwc-view .dwc-search:focus-within { background:var(--soft) }
 .dwc-view .dwc-search input { outline:none; box-shadow:none; flex:1; color:var(--fg) }
@@ -53,7 +56,6 @@ export const styles = `
 .dwc-card .dwc-caption { font-size:12px; color:var(--muted); user-select:text }
 .dwc-view .dwc-actions { gap:6px; flex-wrap:wrap; justify-content:flex-end }
 .dwc-view .dwc-action { padding:4px 10px; border:1px solid var(--line); font-weight:500 }
-.dwc-view .dwc-shortcut { align-self:flex-start; max-width:100%; font-size:12px }
 .dwc-view .dwc-primary { background:var(--fg); color:var(--dsw-alias-bg-base) }
 @media (hover: hover) {
   .dwc-view button:not(:disabled):hover, .dwc-row:hover { background:var(--soft) }
@@ -62,8 +64,7 @@ export const styles = `
   .dwc-row:not(:hover,:focus-within) .dwc-quiet { opacity:0 }
   .dwc-view .dwc-primary:not(:disabled):hover { background:var(--fg); opacity:.85 }
 }
-.dwc-view .dwc-check { display:flex; gap:7px; font-size:12px; align-items:center; cursor:pointer }
-.dwc-view input[type=checkbox] { accent-color:var(--accent); flex:none; appearance:auto }
 .dwc-view progress { width:100%; height:3px; accent-color:var(--accent); flex:none }
+@container (width < 260px) { .dwc-name small { display:none } }
 @container (width < 300px) { .dwc-view .dwc-icon { width:24px } .dwc-view .dwc-detail { gap:5px } .dwc-indent { padding-left:6px } }
 `

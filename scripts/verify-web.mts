@@ -77,7 +77,7 @@ await runDisposableWebProfile({
     await page.waitFor(visible('.dsh-wc-run'))
     await click('.dsh-wc-toggle')
     await click('.dsh-wc-run')
-    await page.waitFor(`document.querySelector('button.dwc-shortcut')?.textContent === '${en ? 'Unpin from the run button' : '取消入口固定'}'`)
+    await page.waitFor(visible('.dwc-title .dwc-shortcut[aria-pressed=true]'))
     await click('.dwc-shortcut')
     await page.key('Escape')
     await click('.dwc-row .dwc-launch')

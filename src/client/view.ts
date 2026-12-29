@@ -9,8 +9,9 @@ const paths = {
   search: 'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M12.5 12.5 18 18',
   refresh: 'M17 8a7 7 0 1 0 0 4 M17 3v5h-5',
   pin: 'm6 3 8 0-1 6 3 3v1H4v-1l3-3Z M10 13v5',
-  unpin: 'M3 3l14 14 M8 3h6l-1 6 3 3 M7 9l-3 3v1h9 M10 13v5',
-  swap: 'M3 6h14l-3-3 M17 14H3l3 3',
+  bookmark: 'M5 4a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 4v13.5L10 14l-5 3.5Z',
+  bell: 'M5 8a5 5 0 0 1 10 0c0 3 1 4.5 2 6H3c1-1.5 2-3 2-6Z M8 17q2 2 4 0',
+  muted: 'M2.5 2.5l15 15 M8 3.4A5 5 0 0 1 15 8q0 1.8.6 3 M5 6.5Q5 11 3 14h11 M8 17q2 2 4 0',
   run: 'M5 3 16 10 5 17Z', stop: 'M4 4h12v12H4z',
   running: 'M17 10a7 7 0 1 1-7-7 M10 6v4l3 2', success: 'm3 10 5 5 9-10',
   failed: 'm5 5 10 10m0-10L5 15', stopped: 'M5 5h10v10H5z',
@@ -63,19 +64,26 @@ function Detail({ page, props, pending, launch, back }: {
   const cmd = page.kind === 'review' ? page.command : page.run.command
   const directory = cmd.dir === '.' ? root : `${root.replace(/\/$/, '')}/${cmd.dir}`
   const prefs = usePreferences(root)
+  const approved = isApproved(prefs, cmd)
   const shortcut = prefs.shortcut === cmd.id
-    ? { icon: 'unpin', label: 'removeShortcut', next: undefined } as const
-    : prefs.shortcut ? { icon: 'swap', label: 'replaceShortcut', next: cmd.id } as const
-    : { icon: 'pin', label: 'shortcut', next: cmd.id } as const
+  const shortcutTitle = t(shortcut ? 'removeShortcut' : prefs.shortcut ? 'replaceShortcut' : 'shortcut')
   const [copyState, setCopyState] = React.useState('')
   const line = invocation(cmd)
   const copy = async () => {
     try { await navigator.clipboard.writeText(line); setCopyState('copied') } catch { setCopyState('error') }
   }
   return h(React.Fragment, null,
-    h('div', { className: 'dwc-head' }, icon('back', t('back'), back),
-      h('strong', { className: 'dwc-short dwc-grow', title: cmd.name }, cmd.name),
-      h('span', { className: 'dwc-caption' }, cmd.tool)),
+    h('div', { className: 'dwc-head dwc-title' }, icon('back', t('back'), back),
+      h('div', { className: 'dwc-name dwc-grow' },
+        h('strong', { className: 'dwc-short', title: cmd.name }, cmd.name),
+        h('small', null, cmd.tool)),
+      !requiresReview(cmd) && h('button', { type: 'button', className: 'dwc-icon dwc-remember',
+        title: t(approved ? 'restoreConfirmation' : 'remember'), 'aria-label': t('remember'), 'aria-pressed': approved,
+        onClick: () => updatePreferences(root, old => setApproval(old, cmd, !approved)) }, glyph(approved ? 'muted' : 'bell')),
+      h('button', { type: 'button', className: 'dwc-icon dwc-shortcut', title: shortcutTitle,
+        'aria-label': t('shortcut'), 'aria-pressed': shortcut,
+        onClick: () => updatePreferences(root, old => ({ ...old, shortcut: shortcut ? undefined : cmd.id })) },
+        glyph('bookmark', shortcut))),
     h('div', { className: 'dwc-card' },
       h('div', { className: 'dwc-head' }, h('code', { className: 'dwc-grow' }, line),
         copyState && h('small', { role: 'status' }, t(copyState)), icon('copy', t('copy'), copy)),
@@ -83,12 +91,6 @@ function Detail({ page, props, pending, launch, back }: {
       run ? h(Output, { run, t }) : h(React.Fragment, null,
         cmd.detail && h('code', null, cmd.detail),
         h('div', null, t('warning'))),
-      !requiresReview(cmd) && h('label', { className: 'dwc-check' },
-        h('input', { type: 'checkbox', checked: isApproved(prefs, cmd), onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          updatePreferences(root, old => setApproval(old, cmd, e.target.checked)) }), t('remember')),
-      h('button', { type: 'button', className: 'dwc-action dwc-shortcut',
-        onClick: () => updatePreferences(root, old => ({ ...old, shortcut: shortcut.next })) },
-        glyph(shortcut.icon), t(shortcut.label)),
       h('div', { className: 'dwc-actions' },
         run && h('button', { className: 'dwc-action dwc-share', onClick: () => share(outputText(run, directory, t)) }, t('share')),
         run?.status === 'running'
@@ -193,7 +195,7 @@ function Workspace(props: ViewProps) {
         : icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, old => ({ ...old, pinned: toggle(old.pinned, cmd.id) })), pinned ? 'dwc-pinned' : 'dwc-quiet'))
   }
   function removeShortcut() {
-    return icon('pin', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')
+    return icon('bookmark', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')
   }
   function header(label: string, count: number | undefined, key: string, open: boolean) {
     return h('button', { className: 'dwc-group', 'aria-expanded': open, onClick: () => {
