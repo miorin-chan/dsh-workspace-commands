@@ -1,0 +1,92 @@
+{
+  "name": "@miorin/dsh-workspace-commands",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Find project commands in the session header or sidebar, pin favorites and run them on your machine.",
+  "type": "module",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "workspace",
+    "commands",
+    "tasks"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md",
+    "AGENTS.md",
+    "docs/README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/assets/screenshots/menu-light.png",
+    "docs/assets/screenshots/menu-en-light.png",
+    "README.zh.md",
+    "DESIGN.md"
+  ],
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  },
+  "dsh": {
+    "build": { "hostExternal": ["yaml"] },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "npm run build:tools && node scripts/build.mjs",
+    "build:tools": "tsc -p tsconfig.tools.json",
+    "prepare": "npm run build 1>&2",
+    "typecheck": "tsc -p tsconfig.host.json --allowImportingTsExtensions && tsc -p tsconfig.client.json --allowImportingTsExtensions --resolveJsonModule",
+    "test": "npm run build && npm run test:unit --",
+    "test:unit": "node --test",
+    "check": "npm run build:tools && npm run test:unit && npm run typecheck && node scripts/build.mjs --check && node scripts/sync-types.mjs --check"
+  },
+  "dependencies": { "yaml": "2.9.1" },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-api-session-controller": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-connection": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-sidebar-right": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-session": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-subprocess": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-working-directory": "0.4.0-rc.1",
+    "@miorin/dsh-http-bridge": "0.1.0",
+    "@miorin/dsh-plugin-test-kit": "0.1.1",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.3",
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "strip-json-comments": "5.0.3",
+    "typescript": "5.7.3"
+  }
+}

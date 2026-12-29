@@ -1,0 +1,4 @@
+# The Host owns discovery and execution. The Client contributes both entry points.
+- insert:
+    - id: dsh-workspace-commands
+      name: '@miorin/dsh-workspace-commands'
