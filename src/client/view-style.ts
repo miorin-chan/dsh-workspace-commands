@@ -33,7 +33,7 @@ export const styles = `
 .dwc-row { min-height:32px; border-radius:8px; padding-inline:4px 3px; position:relative }
 .dwc-view .dwc-shortcut-row { border-bottom:1px solid var(--line); border-radius:0; margin-bottom:4px; padding-bottom:4px }
 .dwc-view .dwc-launch, .dwc-view .dwc-row .dwc-running { flex:none; width:24px; height:24px; min-height:24px; border-radius:6px }
-.dwc-view .dwc-launch { background:var(--soft); color:var(--muted) }
+.dwc-view .dwc-launch { color:var(--muted) }
 .dwc-launch svg { width:13px; height:13px }
 .dwc-view .dwc-detail { justify-content:flex-start; padding:0 5px; flex:1; min-height:32px }
 .dwc-detail::after { content:''; position:absolute; inset:0; border-radius:8px }
