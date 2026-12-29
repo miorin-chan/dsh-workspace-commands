@@ -15,26 +15,38 @@ Disable or remove it in **Plugins**.
 ## Find and run a command
 
 1. Click the play icon in the session header or, before the first message, in the composer toolbar.
-   Choose **All commands** to browse by directory in the right sidebar.
-2. Search by project, tool or command, for example `web build`.
-   Use arrows and Enter to choose a highlighted item.
-   Escape goes back. Pin favorites and right-click or choose the ellipsis to review or copy a command.
-   Refresh after edits.
-3. Run only trusted projects. Scripts run with your local permissions **outside the agent sandbox**.
-   You can remember a confirmation for a particular definition and invocation.
-   Names and summaries suggesting publishing or destructive operations require confirmation each time.
-   These checks cannot detect every side effect.
-   Referenced code, configuration and dependencies can change independently.
-4. Stop or rerun a command, or click its status icon to see the last result.
+   Click again to close the menu.
+   It shows commands from the workspace root, pins and recent commands.
+2. Choose **All commands** to browse the right sidebar.
+   Each folder loads when you expand it. Search by project, tool or command, such as `web build`.
+   Matches appear as the search reaches more folders.
+   Use the arrow keys to select a command and Enter to open it.
+   Escape goes back. Refresh after edits.
+3. Click the pin icon to keep a favorite in the menu.
+   Right-click a command or click **…** to review or copy it.
+   Select **Pin to the run button**. Each workspace has one shortcut.
+   Select another command to replace it or clear the checkbox to remove it.
+   Click the left side to run the command or the arrow on the right to open or close the menu.
+4. Pinning and confirmation settings save immediately, even if you leave without running the command.
+   The shortcut still asks for confirmation unless you select **Skip confirmation for this command in this workspace**.
+   Publishing and destructive operations flagged by name or summary always require confirmation.
+5. Stop or rerun a command, or click its status icon to see the last result.
    **Add output to draft** appends the invocation, path, status and up to the last 8,000 characters.
    Review sensitive information before sending.
+
+Run only trusted projects. Scripts run with your local permissions **outside the agent sandbox**.
+Changing a definition or invocation invalidates its saved confirmation.
+Referenced code, configuration and dependencies can change independently.
+The plugin cannot detect every side effect.
 
 ## Scope
 
 - Discovers npm, pnpm, Yarn and Bun scripts, Deno tasks, common Cargo operations,
   literal Make targets, parameterless Just recipes and top-level Taskfile tasks.
-  Large scans are capped. Includes and dynamic definitions are not evaluated.
-- Pins, recent commands and confirmations are local to this browser and workspace.
+  Discovery has no fixed limit on folder depth or the number of folders and commands.
+  It skips definition files over 256 KiB, symlinks, hidden folders, archives and common dependency and build folders.
+  Includes and dynamic definitions are not evaluated.
+- Menu pins, the run button shortcut, recent commands and confirmations are local to this browser and workspace.
   Output stays in memory. Up to four different commands can run per session.
   Closing the panel leaves them running.
   A workspace change, session disposal or disabling the plugin stops them.

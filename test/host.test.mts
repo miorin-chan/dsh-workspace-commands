@@ -13,12 +13,13 @@ async function fixture(t) {
   await mkdir(project)
   await writeFile(source, JSON.stringify({ scripts: { check: 'echo ok' } }))
   const session = { id: 'local' }
+  const second = { id: 'second' }
   const disposers = []
   const events = new Map()
   const launches = []
   let route
   const ctx = {
-    sessions: { get: id => id === session.id ? session : undefined },
+    sessions: { get: id => [session, second].find(item => item.id === id) },
     workingDirectory: { get: () => root, host: () => undefined },
     connection: { fetch: { register: spec => { route = spec; return () => { route = undefined } } } },
     effect: fn => disposers.unshift(fn()),
@@ -50,9 +51,47 @@ async function fixture(t) {
     }))
     return response.ok ? response.json() : response.status
   }
-  const { catalog: { commands: [cmd] } } = await send('catalog')
-  return { ctx, send, launches, cmd, project, source, events, session }
+  const { catalog: { commands: [cmd] } } = await send('catalog', { dir: 'child' })
+  return { ctx, send, launches, cmd, project, source, events, session, root, second }
 }
+
+test('workspace lookup and parent browsing do not grant access to undiscovered commands', async t => {
+  const { send, launches, cmd, root, second } = await fixture(t)
+  const sessionId = second.id
+  assert.deepEqual(await send('workspace', { sessionId }), { ok: true, root, runs: [] })
+  const { catalog } = await send('catalog', { sessionId, dir: '.' })
+  assert.deepEqual(catalog, { dir: '.', children: ['child'], root, commands: [], oversized: false })
+  for (const dir of ['unknown', '..', 'child/../child']) {
+    assert.equal((await send('catalog', { sessionId, dir })).error, 'missing')
+  }
+  assert.equal((await send('run', { ...cmd, sessionId })).error, 'changed')
+  assert.equal(launches.length, 0)
+  assert.deepEqual((await send('catalog', { sessionId, dir: 'child' })).catalog.commands, [cmd])
+})
+
+test('search advances on demand with single-use, session-bound cursors and launchable results', async t => {
+  const { send, root, second, launches, events, session } = await fixture(t)
+  for (let i = 0; i < 63; i++) await mkdir(join(root, `dir${i}`))
+  const first = (await send('search')).batch
+  assert.ok(first.cursor)
+  assert.deepEqual(first.commands.map(cmd => cmd.dir), ['child'])
+  assert.equal((await send('search', { cursor: first.cursor, sessionId: second.id })).error, 'changed')
+  const { cursor } = (await send('search')).batch
+  assert.equal((await send('search', { cursor: first.cursor })).error, 'changed')
+  // Sorted last. A snapshot taken during the first batch could not include this command.
+  await writeFile(join(root, 'dir9', 'Makefile'), 'lint:\n')
+  const last = (await send('search', { cursor })).batch
+  assert.ok(!('cursor' in last))
+  assert.deepEqual(last.commands.map(cmd => cmd.dir), ['dir9'])
+  assert.equal((await send('search', { cursor })).error, 'changed')
+  assert.ok((await send('run', last.commands[0])).started)
+  assert.equal(launches[0].spec.cwd, join(root, 'dir9'))
+  const next = (await send('search')).batch
+  events.get('session/event')(session, { type: 'workspace-root/change' })
+  assert.equal((await send('search', { cursor: next.cursor })).error, 'changed')
+  assert.equal((await send('run', last.commands[0])).error, 'changed')
+  assert.equal(launches.length, 1)
+})
 
 test('launch binds only the discovered invocation, limits concurrency, captures result and stops on disposal', async t => {
   const { send, launches, cmd, project, events, session } = await fixture(t)

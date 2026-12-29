@@ -4,6 +4,17 @@ export interface Preferences {
   pinned: string[]
   recent: string[]
   approved: string[]
+  shortcut?: string
+}
+
+export function commandRef(id: string) {
+  try {
+    const parts: unknown = JSON.parse(id)
+    if (Array.isArray(parts) && parts.length === 3 && parts.every(x => typeof x === 'string' && x)) {
+      const [dir, source, name] = parts as string[]
+      return { dir, source, name }
+    }
+  } catch { /* Ignore invalid local preferences. */ }
 }
 
 export function readPreferences(raw: string | null): Preferences {
@@ -11,7 +22,8 @@ export function readPreferences(raw: string | null): Preferences {
     const data = JSON.parse(raw ?? '{}')
     const ids = (value: unknown): string[] => Array.isArray(value)
       ? value.filter((id): id is string => typeof id === 'string') : []
-    return { pinned: ids(data.pinned), recent: ids(data.recent), approved: ids(data.approved) }
+    const shortcut = typeof data.shortcut === 'string' && commandRef(data.shortcut) ? data.shortcut : undefined
+    return { pinned: ids(data.pinned), recent: ids(data.recent), approved: ids(data.approved), shortcut }
   } catch {
     return { pinned: [], recent: [], approved: [] }
   }
@@ -30,12 +42,20 @@ export function requiresReview(command: Command): boolean {
 export const toggle = (ids: string[], id: string) => ids.includes(id)
   ? ids.filter(item => item !== id) : [id, ...ids]
 
-export function afterLaunch(prefs: Preferences, command: Command, remember: boolean): Preferences {
+export function isApproved(prefs: Preferences, command: Command) {
+  return !requiresReview(command) && prefs.approved.includes(approvalKey(command))
+}
+
+export function setApproval(prefs: Preferences, command: Command, remember: boolean): Preferences {
   const key = approvalKey(command)
-  const approved = prefs.approved.filter(item => item !== key)
+  const approved = prefs.approved.filter(item => !item.startsWith(`[${JSON.stringify(command.id)},`))
   if (remember && !requiresReview(command)) approved.unshift(key)
+  return { ...prefs, approved }
+}
+
+export function afterLaunch(prefs: Preferences, command: Command): Preferences {
   return {
-    ...prefs, approved: approved.slice(0, 100),
+    ...prefs,
     recent: [command.id, ...prefs.recent.filter(id => id !== command.id)].slice(0, 10),
   }
 }
@@ -53,10 +73,7 @@ export function search(commands: Command[], query: string): Command[] {
   }).sort((a, b) => Number(b.name.toLowerCase() === tokens.at(-1)) - Number(a.name.toLowerCase() === tokens.at(-1)))
 }
 
-type Group = { key: string; items: Command[] } & (
-  | { label: 'running' | 'pinned' | 'recent' | 'results' | 'suggested' }
-  | { label: 'project'; dir: string; internal: Command[] }
-)
+type Group = { key: string; items: Command[]; label: 'running' | 'pinned' | 'recent' | 'results' | 'suggested' }
 
 export function groups(commands: Command[], runs: Run[], prefs: Preferences, compact: boolean, query: string): Group[] {
   if (query.trim()) return [{ key: 'results', label: 'results', items: search(commands, query) }]
@@ -71,20 +88,8 @@ export function groups(commands: Command[], runs: Run[], prefs: Preferences, com
     { key: 'recent', label: 'recent', items: unique(lookup(prefs.recent)).slice(0, compact ? 3 : 5) },
   ]
   if (compact) {
-    const items = unique(commands.filter(cmd => !cmd.internal)).slice(0, 7)
+    const items = unique(commands.filter(cmd => cmd.dir === '.' && !cmd.internal)).slice(0, 7)
     if (items.length) result.push({ key: 'suggested', label: 'suggested', items })
-  } else {
-    const projects = new Map<string, Extract<Group, { label: 'project' }>>()
-    for (const cmd of commands) {
-      let project = projects.get(cmd.dir)
-      if (!project) {
-        project = { key: `dir:${cmd.dir}`, label: 'project', dir: cmd.dir, items: [], internal: [] }
-        projects.set(cmd.dir, project)
-      }
-      const bucket = cmd.internal ? project.internal : project.items
-      bucket.push(cmd)
-    }
-    result.push(...projects.values())
   }
-  return result.filter(group => group.label === 'project' || group.items.length)
+  return result.filter(group => group.items.length)
 }

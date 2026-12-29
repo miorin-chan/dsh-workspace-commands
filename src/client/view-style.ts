@@ -31,6 +31,7 @@ export const styles = `
 .dwc-view .dwc-group small { font-size:11px; font-weight:400; font-variant-numeric:tabular-nums }
 .dwc-indent { padding-left:14px }
 .dwc-row { min-height:32px; border-radius:8px; padding-right:3px }
+.dwc-view .dwc-shortcut-row { border-bottom:1px solid var(--line); border-radius:0; margin-bottom:4px; padding-bottom:4px }
 .dwc-view .dwc-launch { justify-content:flex-start; padding:0 5px 0 9px; flex:1; min-height:32px }
 .dwc-launch span { font-weight:500 }
 .dwc-launch small { flex:0 3 auto; max-width:55%; color:var(--muted); font-size:12px; text-align:right }

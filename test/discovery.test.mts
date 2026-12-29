@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { discover, revalidate } from '../src/host/discovery.ts'
+import { discover, revalidate, search } from '../src/host/discovery.ts'
 
 async function fixture(t: TestContext, files: Record<string, string>) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-discovery-'))
@@ -30,16 +30,17 @@ test('packageManager wins over local markers, which win over inherited tools, wi
     'apps/site/yarn.lock': '',
     'apps/site/package.json': pkg,
   })
-  const { commands, truncated } = await discover(root)
-  assert.equal(truncated, false)
+  const commands = []
+  for await (const batch of search(root)) commands.push(...batch.commands)
   assert.deepEqual(Object.fromEntries(commands.map(c => [c.dir, c.tool])), {
     '.': 'pnpm', 'apps/web': 'pnpm', 'apps/ui': 'bun', 'apps/other': 'npm', 'apps/site': 'yarn',
   })
   assert.equal(new Set(commands.map(c => c.id)).size, 5)
+  for (const cmd of commands) assert.deepEqual((await discover(root, cmd.dir)).commands, [cmd])
   const web = commands.find(c => c.dir === 'apps/web')!
   assert.deepEqual(await revalidate(root, web), web)
   await writeFile(join(root, 'package.json'), pkg)
-  const changed = (await discover(root)).commands.find(c => c.id === web.id)!
+  const [changed] = (await discover(root, web.dir)).commands
   assert.equal(changed.tool, 'yarn')
   assert.notEqual(changed.revision, web.revision)
   assert.equal(await revalidate(root, web), undefined)
@@ -104,10 +105,12 @@ test('ignored trees, symlinked manifests, symlinked directories and an ancestor 
   const root = join(temp, 'repo')
   await symlink(join(temp, 'outside'), join(root, 'linked'), 'dir')
   await symlink(join(temp, 'outside/pkg/package.json'), join(root, 'package.json'))
-  const { commands } = await discover(root)
-  assert.deepEqual(commands.map(c => c.dir), ['sub/pkg'])
-  const [item] = commands
-  for (const dir of ['../outside/pkg', '/absolute', 'sub/../sub/pkg', 'linked/pkg', 'sub\\pkg']) {
+  const { commands, children } = await discover(root)
+  assert.deepEqual(commands, [])
+  assert.deepEqual(children, ['sub'])
+  const [item] = (await discover(root, 'sub/pkg')).commands
+  for (const dir of ['../outside/pkg', '/absolute', 'sub/../sub/pkg', 'linked/pkg', 'sub\\pkg', 'node_modules/lib', 'dist', '.hidden', 'archive']) {
+    await assert.rejects(discover(root, dir), /Invalid workspace directory|physical workspace path/)
     assert.equal(await revalidate(root, { ...item, dir, id: JSON.stringify([dir, item.source, item.name]) }), undefined)
   }
   await rename(join(root, 'sub'), join(root, 'old'))
@@ -115,12 +118,30 @@ test('ignored trees, symlinked manifests, symlinked directories and an ancestor 
   assert.equal(await revalidate(root, item), undefined)
 })
 
-test('oversized files and deep paths are bounded and reported without dropping shallow siblings', async t => {
+test('each folder loads one level, including deep paths, and reports oversized sources only when read', async t => {
   const root = await fixture(t, {
     'package.json': pkg, 'big/package.json': pkg + ' '.repeat(256 * 1024),
-    'a/b/c/d/e/package.json': pkg, 'a/b/c/d/e/f/package.json': pkg,
+    'a/b/c/d/e/f/package.json': pkg, 'big/Makefile': 'check:\n',
   })
   const catalog = await discover(root)
-  assert.equal(catalog.truncated, true)
-  assert.deepEqual(catalog.commands.map(c => c.dir), ['.', 'a/b/c/d/e'])
+  assert.equal(catalog.oversized, false)
+  assert.deepEqual(catalog.children, ['a', 'big'])
+  assert.deepEqual(catalog.commands.map(c => c.dir), ['.'])
+  assert.deepEqual(await discover(root, 'a/b'), {
+    root, dir: 'a/b', children: ['a/b/c'], commands: [], oversized: false,
+  })
+  const big = await discover(root, 'big')
+  assert.equal(big.oversized, true)
+  assert.deepEqual(big.commands.map(cmd => cmd.name), ['check'])
+  const [deep] = (await discover(root, 'a/b/c/d/e/f')).commands
+  assert.equal(deep.dir, 'a/b/c/d/e/f')
+  assert.deepEqual(await revalidate(root, deep), deep)
+})
+
+test('folder and search include all commands of a large manifest', async t => {
+  const scripts = Object.fromEntries(Array.from({ length: 1800 }, (_, i) => [`cmd${i}`, 'echo']))
+  const root = await fixture(t, { 'package.json': JSON.stringify({ scripts }) })
+  const { commands } = await discover(root)
+  assert.equal(commands.length, 1800)
+  for await (const batch of search(root)) assert.deepEqual(batch.commands, commands)
 })

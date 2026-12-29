@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { registerFetchRoute, jsonResponse, readJsonObjectBody } from '@miorin/dsh-http-bridge/host'
-import type { Catalog, Reply } from '../lib/protocol.ts'
-import { discover, revalidate } from './discovery.ts'
+import type { Command, Reply } from '../lib/protocol.ts'
+import { discover, revalidate, search } from './discovery.ts'
 import { Runner } from './runner.ts'
 
 export const inject = ['connection', 'sessions', 'workingDirectory', 'subprocess']
@@ -12,8 +13,8 @@ export const inject = ['connection', 'sessions', 'workingDirectory', 'subprocess
 interface State {
   root: string
   runner: Runner
-  catalog?: Catalog
-  scanning?: Promise<Catalog>
+  commands: Map<string, Command>
+  search?: { batches: ReturnType<typeof search>; cursor?: string }
 }
 
 export function apply(ctx: Context) {
@@ -36,23 +37,43 @@ export function apply(ctx: Context) {
     if (ctx.workingDirectory.host(session)) return { ok: false, error: 'remote' }
     const root = ctx.workingDirectory.get(session)
     if (states.get(session)?.root !== root) void release(session)
-    const state: State = states.get(session) ?? { root, runner: new Runner() }
+    if (action === 'workspace') return { ok: true, root, runs: states.get(session)?.runner.list() ?? [] }
+    const changed = { ok: false, error: 'changed' } as const
+    if (root !== input.root) return changed
+    if (action === 'catalog' || action === 'search') {
+      if (!states.has(session)) states.set(session, { root, runner: new Runner(), commands: new Map() })
+    }
+    const state = states.get(session)
+    if (!state) return changed
     const current = () => states.get(session) === state && !ctx.workingDirectory.host(session)
       && ctx.workingDirectory.get(session) === root && ctx.sessions.get(session.id) === session
-    const changed = { ok: false, error: 'changed' } as const
-    if (action === 'catalog') {
-      states.set(session, state)
-      state.scanning ??= discover(root).then(data => ({ root, ...data })).finally(() => { state.scanning = undefined })
-      const catalog = await state.scanning
+    if (action === 'catalog' && typeof input.dir === 'string') {
+      const catalog = await discover(root, input.dir).catch(() => undefined)
       if (!current()) return changed
-      state.catalog = catalog
+      if (!catalog) return { ok: false, error: 'missing' }
+      for (const cmd of catalog.commands) state.commands.set(cmd.id, cmd)
       return { ok: true, catalog, runs: state.runner.list() }
     }
-    if (!state.catalog || root !== input.root || !current()) return changed
+    if (action === 'search') {
+      const batches = input.cursor === undefined ? search(root)
+        : typeof input.cursor === 'string' && input.cursor === state.search?.cursor ? state.search.batches : undefined
+      if (!batches) return changed
+      // Consume the token before awaiting I/O. A second search supersedes any pending response.
+      state.search = { batches }
+      const result = await batches.next().catch(() => undefined)
+      if (!current() || state.search?.batches !== batches) return changed
+      state.search = undefined
+      if (!result || result.done) return { ok: false, error: 'missing' }
+      const { commands, oversized, more } = result.value
+      for (const cmd of commands) state.commands.set(cmd.id, cmd)
+      const batch = { commands, oversized, ...(more ? { cursor: randomUUID() } : {}) }
+      if (batch.cursor) state.search = { batches, cursor: batch.cursor }
+      return { ok: true, batch, runs: state.runner.list() }
+    }
     if (action === 'run' && typeof id === 'string' && typeof revision === 'string') {
       // Never accept a command line or a directory from the browser. Re-read the selected definition.
-      const command = state.catalog.commands.find(c => c.id === id && c.revision === revision)
-      const checked = command && await revalidate(root, command)
+      const command = state.commands.get(id)
+      const checked = command?.revision === revision && await revalidate(root, command)
       if (!checked || !current()) return changed
       const started = state.runner.start(ctx.subprocess, root, checked, current)
       return started ? { ok: true, started, runs: state.runner.list() } : { ok: false, error: 'busy' }

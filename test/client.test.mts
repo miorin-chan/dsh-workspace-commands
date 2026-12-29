@@ -34,7 +34,7 @@ test('one translated guide card opens its matching tab and all registrations are
 })
 
 const command: Command = {
-  id: 'build', revision: 'a', name: 'build', dir: '.', source: 'package.json', tool: 'npm',
+  id: JSON.stringify(['.', 'package.json', 'build']), revision: 'a', name: 'build', dir: '.', source: 'package.json', tool: 'npm',
   argv: ['npm', 'run', 'build'], detail: 'tsc', internal: false,
 }
 
@@ -57,10 +57,24 @@ function setup(t: TestContext) {
       requestDraftInitialization: append,
     } },
   } })
-  t.mock.method(globalThis, 'fetch', async () => Response.json({
-    ok: true, catalog: { root: '/sample', commands: [command], truncated: false },
-    runs: [{ id: 'r1', command, status: 'failed', output: 'Build output', code: 1, started: 0, ended: 2 }],
-  } satisfies Reply))
+  const requests: { action: string; dir?: string; cursor?: string }[] = []
+  const current = { ...command }
+  const nested = { ...command, dir: 'web/app', name: 'lint', id: JSON.stringify(['web/app', 'package.json', 'lint']) }
+  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    const input = JSON.parse(String(options.body))
+    requests.push(input)
+    const { action, dir, cursor } = input
+    const root = '/sample'
+    const status = requests.some(r => r.action === 'run') ? 'success' as const : 'failed' as const
+    const runs = [{ id: 'r1', command: current, status, output: 'Build output', code: status === 'success' ? 0 : 1, started: 0, ended: 2 }]
+    const result: Reply = action === 'workspace' ? { ok: true, root, runs }
+      : action === 'search' ? { ok: true, runs, batch: { commands: cursor ? [nested] : [current], cursor: cursor ? undefined : 'next', oversized: false } }
+      : action === 'catalog' ? { ok: true, runs, catalog: { root, dir, oversized: false,
+        commands: dir === '.' ? [current] : dir === 'web/app' ? [nested] : [],
+        children: dir === '.' ? ['web', 'api'] : dir === 'web' ? ['web/app'] : [] } }
+      : { ok: true, started: 'r1', runs }
+    return Response.json(result)
+  })
   bundle.plugin.apply(ctx)
   const roots = bundle.createRootManager()
   t.after(async () => {
@@ -74,14 +88,15 @@ function setup(t: TestContext) {
     assert.ok(target, selector)
     target.click()
   })
-  return { ctx, roots, click, mounted, binding, append, focus, opened }
+  return { ctx, roots, click, mounted, binding, append, focus, opened, requests, current }
 }
 
-const utility = { sessionId: 's1', useDocumentPortal: () => ({ children }: { children: unknown }) => children }
+const utility = { sessionId: 's1', useDocumentPortal: () => ({ children }: { children: unknown }) => children,
+  useSession: (select: (session: { cwd: string }) => unknown) => select({ cwd: '/sample' }) }
 
 test('the empty session offers commands above the composer until the normal header takes over', async t => {
   const { ctx, roots, click } = setup(t)
-  const session = { blank: true, running: false, promptAttempted: false }
+  const session = { blank: true, running: false, promptAttempted: false, cwd: '/sample' }
   const conversation = { activeTargets: new Set<string>() }
   const render = () => bundle.createSlotElement(ctx.slots.require(composer), {
     locale: ctx.locale, ownerProps: {
@@ -107,12 +122,18 @@ test('the empty session offers commands above the composer until the normal head
 })
 
 test('the utility dismisses on an outside pointer and routes All commands to the current session', async t => {
-  const { ctx, roots, click, opened } = setup(t)
+  const { ctx, roots, click, opened, requests } = setup(t)
   await roots.mountSlotAsync(ctx.slots.require(header), {
     locale: ctx.locale, ownerProps: utility,
   })
+  assert.deepEqual(requests, [])
   await click('.dsh-wc-trigger')
   assert.ok(document.querySelector('.dsh-wc-menu'))
+  assert.equal(document.querySelectorAll('.dwc-head button').length, 1)
+  assert.deepEqual(requests.map(r => r.dir ?? r.action), ['workspace', '.'])
+  await click('.dsh-wc-toggle')
+  assert.ok(!document.querySelector('.dsh-wc-menu'))
+  await click('.dsh-wc-toggle')
   await roots.act(async () => { document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true })) })
   assert.ok(!document.querySelector('.dsh-wc-menu'))
   await click('.dsh-wc-trigger')
@@ -124,7 +145,7 @@ test('the utility dismisses on an outside pointer and routes All commands to the
 test('output appends only to its visible session, and a refused draft edit keeps the result available', async t => {
   const { ctx, roots, click, mounted, binding, append, focus } = setup(t)
   await roots.mountSlotAsync(ctx.slots.require(tab), {
-    locale: ctx.locale, ownerProps: { sessionId: 's1', useTabInfo: () => ({ tab: { visible: true } }) },
+    locale: ctx.locale, ownerProps: { ...utility, useTabInfo: () => ({ tab: { visible: true } }) },
   })
   await click('.dwc-row .dwc-failed')
   const share = () => roots.act(async () => {
@@ -147,4 +168,68 @@ test('output appends only to its visible session, and a refused draft edit keeps
   assert.ok(target === binding)
   assert.equal(options.whenDraftExists, 'append')
   assert.match(options.prompt, /Build output/)
+})
+
+test('only expanded folders load, cached reopen costs nothing and explicit search reaches unopened folders', async t => {
+  const { ctx, roots, click, requests } = setup(t)
+  await roots.mountSlotAsync(ctx.slots.require(tab), {
+    locale: ctx.locale, ownerProps: { ...utility, useTabInfo: () => ({ tab: { visible: true } }) },
+  })
+  const dirs = () => requests.filter(r => r.action === 'catalog').map(r => r.dir)
+  assert.deepEqual(dirs(), ['.'])
+  assert.ok(!document.querySelector('[data-folder="web/app"]'))
+  await click('[data-folder="web"] > button')
+  assert.deepEqual(dirs(), ['.', 'web'])
+  await click('[data-folder="web"] > button')
+  await click('[data-folder="web"] > button')
+  assert.deepEqual(dirs(), ['.', 'web'])
+  await roots.act(async () => {
+    const input = document.querySelector<HTMLInputElement>('.dwc-search input')!
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'lint')
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  assert.deepEqual(requests.filter(r => r.action === 'search').map(r => r.cursor), [undefined, 'next'])
+  assert.match(document.querySelector('.dwc-launch')!.textContent!, /lint/)
+  assert.ok(!requests.some(r => r.action === 'run'))
+})
+
+test('entry shortcut is explicit, saves without launching and checks the current revision on every click', async t => {
+  const { ctx, roots, click, requests, current } = setup(t)
+  await roots.mountSlotAsync(ctx.slots.require(header), { locale: ctx.locale, ownerProps: utility })
+  const launches = () => requests.filter(r => r.action === 'run').length
+  await click('.dsh-wc-toggle')
+  await click('.dwc-row .dwc-quiet')
+  await click('.dwc-shortcut')
+  assert.equal(document.querySelector('.dsh-wc-run')?.textContent, 'build')
+  await click('.dsh-wc-toggle')
+  await click('.dsh-wc-run')
+  assert.ok(document.querySelector('.dwc-shortcut:checked'))
+  await click('.dwc-check input:not(.dwc-shortcut)')
+  await click('.dsh-wc-toggle')
+  assert.equal(launches(), 0)
+  await click('.dsh-wc-run')
+  assert.equal(launches(), 1)
+  assert.ok(document.querySelector('.dwc-output'))
+  current.revision = 'new'
+  await click('.dsh-wc-run')
+  assert.equal(launches(), 1)
+  assert.ok(document.querySelector('.dwc-shortcut:checked'))
+  await click('.dwc-shortcut')
+  assert.ok(!document.querySelector('.dsh-wc-run'))
+})
+
+test('a shortcut selected from an open sidebar shares its result with that sidebar', async t => {
+  const { ctx, roots, click, requests } = setup(t)
+  await roots.mountSlotAsync(ctx.slots.require(header), { locale: ctx.locale, ownerProps: utility })
+  await roots.mountSlotAsync(ctx.slots.require(tab), {
+    locale: ctx.locale, ownerProps: { ...utility, useTabInfo: () => ({ tab: { visible: true } }) },
+  })
+  await click('.dwc-row .dwc-quiet')
+  await click('.dwc-shortcut')
+  await click('.dwc-check input:not(.dwc-shortcut)')
+  await click('.dwc-head button')
+  assert.ok(document.querySelector('[data-compact=false] .dwc-row .dwc-failed'))
+  await click('.dsh-wc-run')
+  assert.ok(document.querySelector('[data-compact=false] .dwc-row .dwc-success'))
+  assert.equal(requests.filter(r => r.action === 'run').length, 1)
 })

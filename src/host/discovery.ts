@@ -4,12 +4,9 @@ import { open, opendir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import stripJsonComments from 'strip-json-comments'
 import { parse as parseYaml } from 'yaml'
-import type { Command } from '../lib/protocol.ts'
+import type { Catalog, Command } from '../lib/protocol.ts'
 
-const maxDepth = 5
-const maxDirectories = 768
-const maxEntries = 4096
-const maxCommands = 1500
+const batchSize = 64
 const maxBytes = 256 * 1024
 const skipped = new Set([
   'node_modules', 'vendor', 'target', 'build', 'dist', 'out', 'coverage', 'archive',
@@ -25,6 +22,10 @@ const markers: [string, Manager][] = [
   ['pnpm-lock.yaml', 'pnpm'], ['pnpm-workspace.yaml', 'pnpm'], ['yarn.lock', 'yarn'],
   ['bun.lock', 'bun'], ['bun.lockb', 'bun'], ['package-lock.json', 'npm'], ['npm-shrinkwrap.json', 'npm'],
 ]
+const manifests = new Set([
+  'package.json', 'deno.json', 'deno.jsonc', 'Cargo.toml', ...makefiles, ...justfiles, ...taskfiles,
+  ...markers.map(([name]) => name),
+])
 const lifecycle = /^(?:prepare|prepublishOnly|(?:pre|post)?(?:install|uninstall|publish|prepare|pack|version|restart|stop)|dependencies)$/
 const safeName = /^[\p{L}\p{N}_][\p{L}\p{N}_.:-]{0,127}$/u
 
@@ -117,43 +118,35 @@ interface Project {
   inherited?: Manager
 }
 
-interface Budget {
-  bytes: number
-  truncated: boolean
-}
-
-async function readSource(path: string, budget: Budget) {
+async function readSource(path: string) {
   // O_NOFOLLOW also covers a regular file replaced by a symlink after enumeration.
   const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
   try {
     const stat = await file.stat()
     if (!stat.isFile()) return
-    if (stat.size > maxBytes || stat.size > budget.bytes) {
-      budget.truncated = true
-      return
-    }
-    budget.bytes -= stat.size
+    if (stat.size > maxBytes) return { oversized: true } as const
     const bytes = Buffer.alloc(stat.size + 1)
     const { bytesRead } = await file.read(bytes)
-    if (bytesRead === stat.size) return bytes.toString('utf8', 0, bytesRead)
+    if (bytesRead === stat.size) return { oversized: false, text: bytes.toString('utf8', 0, bytesRead) } as const
   } finally {
     await file.close()
   }
 }
 
-async function inspect(root: string, project: Project, budget: Budget, ancestorsOnly = false) {
+async function inspect(root: string, project: Project, ancestorsOnly = false) {
   const { dir, inherited } = project
   const path = join(root, dir)
-  if (await realpath(path) !== path) return
+  if (await realpath(path) !== path) throw new Error('Directory is not a physical workspace path')
   const files = new Set<string>()
   const children: string[] = []
   let nestedRepo = false
-  let entries = 0
+  let oversized = false
   for await (const entry of await opendir(path)) {
-    if (++entries > maxEntries) { budget.truncated = true; break }
     if (entry.name === '.git') nestedRepo = true
-    if (entry.isFile()) files.add(entry.name)
-    if (!ancestorsOnly && entry.isDirectory() && allowedDirectory(entry.name)) children.push(entry.name)
+    if (entry.isFile() && manifests.has(entry.name)) files.add(entry.name)
+    if (!ancestorsOnly && entry.isDirectory() && allowedDirectory(entry.name)) {
+      children.push(dir === '.' ? entry.name : `${dir}/${entry.name}`)
+    }
   }
 
   const commands: Command[] = []
@@ -162,10 +155,12 @@ async function inspect(root: string, project: Project, budget: Budget, ancestors
   let manager = marker ?? (nestedRepo ? undefined : inherited)
   async function add(sources: string[], parse: (text: string, name: string) => [string[], Generator<Definition>]) {
     const source = sources.find(name => files.has(name))
-    if (!source || commands.length >= maxCommands) return
+    if (!source) return
     try {
-      const text = await readSource(join(path, source), budget)
-      if (!text) return
+      const file = await readSource(join(path, source))
+      if (!file) return
+      if (file.oversized) { oversized = true; return }
+      const { text } = file
       const [prefix, definitions] = parse(text, source)
       if (ancestorsOnly) return
       const revision = createHash('sha256').update(JSON.stringify(prefix)).update('\0').update(text).digest('hex')
@@ -173,7 +168,6 @@ async function inspect(root: string, project: Project, budget: Budget, ancestors
         if (!safeName.test(name)) continue
         const id = JSON.stringify([dir, source, name])
         if (ids.has(id)) continue
-        if (commands.length >= maxCommands) { budget.truncated = true; break }
         ids.add(id)
         commands.push({ id, dir, name, source, tool: prefix[0], argv: [...prefix, name],
           detail: detail.slice(0, 320), internal, revision })
@@ -195,49 +189,56 @@ async function inspect(root: string, project: Project, budget: Budget, ancestors
     await add(justfiles, (text, file) => [['just', '--justfile', file], just(text)])
     await add(taskfiles, (text, file) => [['task', '--taskfile', file], taskfile(text)])
   }
-  return { manager, commands, children }
+  return { manager, commands, children: children.sort(), oversized }
 }
 
-export async function discover(root: string) {
+/** Read a single directory, consulting ancestors only for package manager inheritance. */
+export async function discover(root: string, dir = '.'): Promise<Catalog> {
+  const parts = dir === '.' ? [] : dir.split('/')
+  if (!parts.every(allowedDirectory)) throw new Error('Invalid workspace directory')
   const base = await realpath(root)
-  const budget: Budget = { bytes: 8 * 1024 * 1024, truncated: false }
-  const commands: Command[] = []
-  const queue: Project[] = [{ dir: '.' }]
-  // Breadth first so every shallow project gets a chance before nested examples and fixtures.
-  for (let i = 0; i < queue.length; i++) {
-    const item = queue[i]
-    const result = await inspect(base, item, budget).catch(error => {
-      if (i === 0) throw error
-      return undefined
-    })
-    if (!result) continue
-    commands.push(...result.commands.slice(0, maxCommands - commands.length))
-    if (commands.length >= maxCommands) { budget.truncated = true; break }
-    for (const name of result.children.sort()) {
-      if (queue.length >= maxDirectories || item.dir.split('/').length >= maxDepth) {
-        budget.truncated = true
-        break
-      }
-      queue.push({ dir: item.dir === '.' ? name : `${item.dir}/${name}`, inherited: result.manager })
-    }
+  let project: Project = { dir: '.' }
+  let oversized = false
+  for (const part of parts) {
+    const parent = await inspect(base, project, true)
+    oversized ||= parent.oversized
+    project = { dir: project.dir === '.' ? part : `${project.dir}/${part}`, inherited: parent.manager }
   }
-  return { commands, truncated: budget.truncated }
+  const result = await inspect(base, project)
+  return { root, dir, commands: result.commands, children: result.children, oversized: oversized || result.oversized }
+}
+
+/** Explicit search advances breadth-first only while the client requests another batch. */
+export async function* search(root: string) {
+  const base = await realpath(root)
+  let level: Project[] = [{ dir: '.' }]
+  let next: Project[] = []
+  let index = 0
+  while (level.length) {
+    const commands: Command[] = []
+    let oversized = false
+    for (let count = 0; count < batchSize && level.length; count++) {
+      const project = level[index++]
+      const result = await inspect(base, project).catch(error => {
+        if (project.dir === '.') throw error
+        // A folder that disappeared or became inaccessible must not hide its siblings.
+        return undefined
+      })
+      if (result) {
+        oversized ||= result.oversized
+        for (const cmd of result.commands) commands.push(cmd)
+        for (const dir of result.children) next.push({ dir, inherited: result.manager })
+      }
+      if (index === level.length) { level = next; next = []; index = 0 }
+    }
+    yield { commands, oversized, more: level.length > 0 }
+  }
 }
 
 export async function revalidate(root: string, command: Command): Promise<Command | undefined> {
-  const parts = command.dir === '.' ? [] : command.dir.split('/')
-  if (parts.length > maxDepth || !parts.every(allowedDirectory)) return
   try {
-    const base = await realpath(root)
-    const budget = { bytes: 8 * 1024 * 1024, truncated: false }
-    let project: Project = { dir: '.' }
-    for (const part of parts) {
-      const parent = await inspect(base, project, budget, true)
-      if (!parent) return
-      project = { dir: project.dir === '.' ? part : `${project.dir}/${part}`, inherited: parent.manager }
-    }
-    const result = await inspect(base, project, budget)
-    return result?.commands.find(current => current.id === command.id && current.revision === command.revision
+    const result = await discover(root, command.dir)
+    return result.commands.find(current => current.id === command.id && current.revision === command.revision
       && current.tool === command.tool && current.name === command.name && current.source === command.source
       && current.argv.length === command.argv.length && current.argv.every((arg, i) => arg === command.argv[i]))
   } catch {

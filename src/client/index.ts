@@ -17,7 +17,9 @@ import es from '../../locale/es.json' with { type: 'json' }
 import fr from '../../locale/fr.json' with { type: 'json' }
 import pt from '../../locale/pt.json' with { type: 'json' }
 import ru from '../../locale/ru.json' with { type: 'json' }
-import { Connected } from './connected.ts'
+import { Connected, runShortcut, type ShortcutResult } from './connected.ts'
+import { commandRef } from './catalog.ts'
+import { usePreferences } from './preferences.ts'
 import { CommandIcon, QuickMenu } from './entry-menu.ts'
 
 const NS = 'dsh-workspace-commands'
@@ -39,11 +41,12 @@ interface CommandsProps {
   sessionId: SessionId
   t: Translate
   compact: boolean
+  initial?: ShortcutResult
   close: () => void
 }
 
 /** Borrow the live binding only for this gesture. The editor owns text, chips, attachments and submission locks. */
-function Commands({ ctx, sessionId, t, compact, close }: CommandsProps) {
+function Commands({ ctx, sessionId, t, compact, close, initial }: CommandsProps) {
   const [blocked, setBlocked] = React.useState(false)
   function openPanel() {
     if (ctx.sidebarRight.mounted.getSnapshot() !== sessionId) return
@@ -66,7 +69,7 @@ function Commands({ ctx, sessionId, t, compact, close }: CommandsProps) {
     blocked && React.createElement('div', {
       role: 'alert', style: { padding: '8px 12px', fontSize: 13, color: 'var(--dsw-alias-label-primary)' },
     }, t('draftBlocked')),
-    React.createElement(Connected, { ctx, sessionId, compact, openPanel, close, share, t }))
+    React.createElement(Connected, { ctx, sessionId, compact, openPanel, initial, share, t }))
 }
 
 export function apply(ctx: Context) {
@@ -80,10 +83,11 @@ export function apply(ctx: Context) {
     guide: [{ id: NS, title, description: () => t('guide'), order: 18, icon: CommandIcon }],
   }))
   ctx.effect(() => ctx.slots.inject(TAB, () => ctx.slots.register({ name: TAB, key: NS, locale: NS },
-    function Sidebar({ sessionId, useTabInfo, t }) {
+    function Sidebar({ sessionId, useTabInfo, useSession, t }) {
       const { tab } = useTabInfo()
+      const cwd = useSession((session: SessionSnapshot) => session.cwd)
       return tab.visible ? React.createElement(Commands, {
-        key: sessionId, ctx, sessionId, compact: false, t, close: () => tab.actions.close(),
+        key: JSON.stringify([sessionId, cwd]), ctx, sessionId, compact: false, t, close: () => tab.actions.close(),
       }) : null
     })))
   ctx.effect(() => ctx.slots.inject(TITLE, () => ctx.slots.register({ name: TITLE, key: NS, locale: NS },
@@ -93,10 +97,17 @@ export function apply(ctx: Context) {
           style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
         }, t('title')))
     })))
-  function Trigger({ sessionId, t, useDocumentPortal }: Pick<PropsRuntime<typeof HEADER>, 'sessionId' | 'useDocumentPortal'> & { t: Translate }) {
+  function Trigger({ sessionId, t, useDocumentPortal, useSession }: Pick<PropsRuntime<typeof HEADER>, 'sessionId' | 'useDocumentPortal' | 'useSession'> & { t: Translate }) {
+    const root = useSession((session: SessionSnapshot) => session.cwd) ?? ''
+    const { shortcut } = usePreferences(root)
+    const ref = shortcut && commandRef(shortcut)
     return React.createElement(QuickMenu, {
-      key: sessionId, label: t('title'), Portal: useDocumentPortal(),
-      render: close => React.createElement(Commands, { ctx, sessionId, compact: true, close, t }),
+      key: JSON.stringify([sessionId, root]), label: t('title'), Portal: useDocumentPortal(),
+      shortcut: shortcut && ref ? {
+        name: ref.name, label: `${t('run')} ${ref.name} · ${ref.dir} · ${ref.source}`,
+        launch: () => runShortcut(sessionId, root, shortcut),
+      } : undefined,
+      render: (close, initial) => React.createElement(Commands, { ctx, sessionId, compact: true, close, initial, t }),
     })
   }
   ctx.effect(() => ctx.slots.inject(HEADER, () => ctx.slots.register({
@@ -108,6 +119,6 @@ export function apply(ctx: Context) {
   }, function BlankSession({ useSession, useConversation, sessionId, t, useDocumentPortal }) {
     const blank = useSession((s: SessionSnapshot) => s.blank && !s.running && !s.promptAttempted)
     const idle = useConversation((c: ConversationSnapshot) => c.activeTargets.size === 0)
-    return blank && idle ? React.createElement(Trigger, { sessionId, t, useDocumentPortal }) : null
+    return blank && idle ? React.createElement(Trigger, { sessionId, t, useDocumentPortal, useSession }) : null
   })))
 }
