@@ -109,6 +109,7 @@ test('the empty session offers commands above the composer until the normal head
   })
   const view = await roots.mountAsync(render())
   const button = document.querySelector<HTMLButtonElement>('.dsh-wc-trigger')!
+  assert.equal(button.dataset.atlasLandmark, 'workspace-commands')
   Object.defineProperty(document.documentElement, 'clientHeight', { value: 720 })
   button.getBoundingClientRect = () => new window.DOMRect(100, 500, 28, 28)
   await click('.dsh-wc-trigger')
@@ -276,6 +277,7 @@ test('entry shortcut is explicit, saves without launching and checks the current
   await click('.dwc-row .dwc-detail')
   await click('.dwc-shortcut')
   assert.equal(document.querySelector('.dsh-wc-run')?.textContent, 'build')
+  assert.ok(document.querySelector('.dsh-wc-toggle[data-atlas-landmark="workspace-commands"]'))
   await click('.dsh-wc-toggle')
   await click('.dsh-wc-run')
   assert.ok(document.querySelector('.dwc-shortcut[aria-pressed=true]'))

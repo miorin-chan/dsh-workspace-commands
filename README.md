@@ -12,6 +12,9 @@ In **Plugins** > **Add plugin**, choose this directory or use `install_bundle` f
 The bundle appears as **Workspace commands**.
 Disable or remove it in **Plugins**.
 
+Atlas is optional. In Atlas Profile, look under **Read before turning on** for the individual switch.
+Atlas Universe lists the plugin under **Workspaces and files** and shows the notice before installation.
+
 ## Find and run a command
 
 1. Click the play icon in the session header or, before the first message, in the composer toolbar.

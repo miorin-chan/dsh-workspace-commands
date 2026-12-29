@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "owner": "@miorin/dsh-workspace-commands",
+  "flags": {
+    "workflowImpact": {
+      "en": "Only run commands from projects you trust. Commands you start run outside the agent sandbox with your local user permissions. Disabling the plugin stops the tasks it started.",
+      "zh": "请只运行可信项目的命令。你启动的命令会在智能体沙箱外以本机用户权限运行。停用插件会停止由它启动的任务。",
+      "ja": "信頼できるプロジェクトのコマンドだけを実行してください。起動したコマンドはエージェントのサンドボックス外で、ローカルユーザーの権限で実行されます。プラグインを無効にすると、このプラグインで開始したタスクが停止します。",
+      "de": "Führen Sie nur Befehle aus vertrauenswürdigen Projekten aus. Von Ihnen gestartete Befehle laufen außerhalb der Agenten-Sandbox mit Ihren lokalen Benutzerrechten. Wenn Sie das Plugin deaktivieren, werden die damit gestarteten Aufgaben beendet.",
+      "es": "Ejecute solo comandos de proyectos de confianza. Los comandos que inicie se ejecutan fuera del entorno aislado del agente con sus permisos de usuario local. Al desactivar el complemento se detienen las tareas que inició con él.",
+      "fr": "N’exécutez que les commandes de projets de confiance. Les commandes que vous lancez s’exécutent hors du bac à sable de l’agent avec vos droits d’utilisateur local. La désactivation du plugin arrête les tâches lancées avec celui-ci.",
+      "pt": "Execute apenas comandos de projetos confiáveis. Os comandos que você inicia são executados fora da sandbox do agente com suas permissões de usuário local. Desativar o plugin interrompe as tarefas iniciadas por ele.",
+      "ru": "Запускайте команды только из доверенных проектов. Они выполняются вне песочницы агента с правами вашей локальной учётной записи. При отключении плагина запущенные через него задачи останавливаются."
+    }
+  },
+  "items": [
+    {
+      "id": "enabled",
+      "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#workspace",
+      "surface": ["titlebar", "composer", "right"],
+      "title": {
+        "en": "Workspace commands",
+        "zh": "工作区命令",
+        "ja": "ワークスペースのコマンド",
+        "de": "Arbeitsbereichsbefehle",
+        "es": "Comandos del espacio de trabajo",
+        "fr": "Commandes de l’espace de travail",
+        "pt": "Comandos do espaço de trabalho",
+        "ru": "Команды рабочей области"
+      },
+      "keywords": {
+        "en": ["project scripts", "task runner", "run command", "build", "test", "npm", "pnpm", "Cargo", "Makefile", "Just", "Taskfile"],
+        "zh": ["项目脚本", "运行命令", "执行任务", "构建", "测试", "npm", "pnpm", "Cargo", "Makefile", "Just", "Taskfile"],
+        "ja": ["プロジェクトスクリプト", "タスク実行", "ビルド", "テスト"],
+        "de": ["Projektskripte", "Aufgaben ausführen", "Build", "Tests"],
+        "es": ["scripts del proyecto", "ejecutar tareas", "compilar", "pruebas"],
+        "fr": ["scripts du projet", "exécuter des tâches", "compiler", "tests"],
+        "pt": ["scripts do projeto", "executar tarefas", "compilar", "testes"],
+        "ru": ["скрипты проекта", "запуск задач", "сборка", "тесты"]
+      },
+      "landmark": {
+        "anchor": "workspace-commands",
+        "text": {
+          "en": "Open the commands menu in the session header. Before the first message, look in the composer toolbar.",
+          "zh": "在会话顶栏打开命令菜单。发送第一条消息前，入口在输入框工具栏。",
+          "ja": "セッションのヘッダーからコマンドメニューを開きます。最初のメッセージを送信する前は入力欄のツールバーにあります。",
+          "de": "Öffnen Sie das Befehlsmenü in der Kopfzeile der Sitzung. Vor der ersten Nachricht finden Sie es in der Symbolleiste des Eingabefelds.",
+          "es": "Abra el menú de comandos en la cabecera de la sesión. Antes del primer mensaje está en la barra de herramientas del cuadro de texto.",
+          "fr": "Ouvrez le menu des commandes dans l’en-tête de session. Avant le premier message, il se trouve dans la barre d’outils de la zone de saisie.",
+          "pt": "Abra o menu de comandos no cabeçalho da sessão. Antes da primeira mensagem, ele fica na barra de ferramentas da caixa de texto.",
+          "ru": "Откройте меню команд в заголовке сеанса. До отправки первого сообщения оно находится на панели инструментов поля ввода."
+        }
+      },
+      "options": [
+        {
+          "id": "on",
+          "label": { "en": "On", "zh": "开启", "ja": "オン", "de": "Ein", "es": "Activado", "fr": "Activé", "pt": "Ativado", "ru": "Вкл." },
+          "target": { "enabled": true }
+        },
+        {
+          "id": "off",
+          "label": { "en": "Off", "zh": "关闭", "ja": "オフ", "de": "Aus", "es": "Desactivado", "fr": "Désactivé", "pt": "Desativado", "ru": "Выкл." },
+          "target": { "enabled": false }
+        }
+      ]
+    }
+  ]
+}

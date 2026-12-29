@@ -110,6 +110,7 @@ export function QuickMenu({ label, Portal, render, shortcut }: MenuProps) {
       }, React.createElement(CommandIcon), React.createElement('span', null, shortcut.name)),
       React.createElement('button', {
         ref: button, type: 'button', className: 'dsh-wc-trigger dsh-wc-toggle', title: label,
+        'data-atlas-landmark': 'workspace-commands',
         'aria-label': label, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-controls': open ? id : undefined,
         onClick: () => { setInitial(undefined); setOpen(value => !value) },
       }, shortcut ? React.createElement('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': true },

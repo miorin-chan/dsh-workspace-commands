@@ -23,6 +23,7 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
+    "atlas/settings.json",
     "locale/*.json",
     "icon.svg",
     "THIRD-PARTY-NOTICES.md",
@@ -88,5 +89,13 @@
     "react-dom": "19.3.1",
     "strip-json-comments": "5.0.3",
     "typescript": "5.7.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-workspace-commands.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-workspace-commands#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-workspace-commands/issues"
   }
 }
