@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-workspace-commands",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Find project commands in the session header or sidebar, pin favorites and run them on your machine.",
   "type": "module",
@@ -38,10 +37,14 @@
     "DESIGN.md"
   ],
   "engines": {
-    "dsh": ">=0.4.0-rc.1"
+    "dsh": ">=0.4.0-rc.1 <0.4.1-0"
   },
   "dsh": {
-    "build": { "hostExternal": ["yaml"] },
+    "build": {
+      "hostExternal": [
+        "yaml"
+      ]
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -65,7 +68,9 @@
     "test:unit": "node --test",
     "check": "npm run build:tools && npm run test:unit && npm run typecheck && node scripts/build.mjs --check && node scripts/sync-types.mjs --check"
   },
-  "dependencies": { "yaml": "2.9.1" },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
     "@deepseek-ai/dsh-api-session-controller": "0.4.0-rc.1",
@@ -99,5 +104,9 @@
   "homepage": "https://github.com/miorin-chan/dsh-workspace-commands#readme",
   "bugs": {
     "url": "https://github.com/miorin-chan/dsh-workspace-commands/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
