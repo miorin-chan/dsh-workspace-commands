@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { discover, revalidate, search } from '../src/host/discovery.ts'
+import { createFileSymlink } from '../test-support/file-symlink.mts'
 
 async function fixture(t: TestContext, files: Record<string, string>) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-discovery-'))
@@ -96,15 +97,22 @@ test('stable pins survive edits, but launch rejects changed definitions even bey
   assert.deepEqual(await revalidate(root, after), after)
 })
 
-test('ignored trees, symlinked manifests, symlinked directories and an ancestor replaced after scanning are rejected', async t => {
+test('discovery ignores a manifest symlink to another package', async t => {
+  const temp = await fixture(t, { 'outside/package.json': pkg })
+  const root = join(temp, 'repo')
+  await mkdir(root)
+  if (!await createFileSymlink(t, join(temp, 'outside/package.json'), join(root, 'package.json'))) return
+  assert.deepEqual((await discover(root)).commands, [])
+})
+
+test('ignored trees, linked directories and an ancestor replaced after scanning are rejected', async t => {
   const temp = await fixture(t, {
     'outside/pkg/package.json': pkg, 'repo/sub/pkg/package.json': pkg,
     'repo/node_modules/lib/package.json': pkg, 'repo/dist/package.json': pkg,
     'repo/.hidden/package.json': pkg, 'repo/archive/package.json': pkg,
   })
   const root = join(temp, 'repo')
-  await symlink(join(temp, 'outside'), join(root, 'linked'), 'dir')
-  await symlink(join(temp, 'outside/pkg/package.json'), join(root, 'package.json'))
+  await symlink(join(temp, 'outside'), join(root, 'linked'), 'junction')
   const { commands, children } = await discover(root)
   assert.deepEqual(commands, [])
   assert.deepEqual(children, ['sub'])
@@ -114,7 +122,7 @@ test('ignored trees, symlinked manifests, symlinked directories and an ancestor 
     assert.equal(await revalidate(root, { ...item, dir, id: JSON.stringify([dir, item.source, item.name]) }), undefined)
   }
   await rename(join(root, 'sub'), join(root, 'old'))
-  await symlink(join(temp, 'outside'), join(root, 'sub'), 'dir')
+  await symlink(join(temp, 'outside'), join(root, 'sub'), 'junction')
   assert.equal(await revalidate(root, item), undefined)
 })
 

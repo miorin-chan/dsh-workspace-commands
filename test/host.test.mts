@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, link, symlink } from 'node:fs/promises'
 import { approvalEdit, approvalKey } from '../src/lib/preferences.ts'
+import { createFileSymlink } from '../test-support/file-symlink.mts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 // Load the exact Host artifact. Some parsers load in source tests but fail when bundled.
@@ -88,7 +89,7 @@ test('settings are lazy, merge concurrent sessions and never give a copied appro
 })
 
 test('damaged, oversized and linked settings are not followed or replaced', async t => {
-  const { send, root, project, source, cmd, launches, ctx } = await fixture(t)
+  const { send, root, project, cmd, launches, ctx } = await fixture(t)
   const dir = join(root, '.dsh'), path = join(dir, 'workspace-commands.json')
   const edit = { kind: 'shortcut', id: cmd.id }
   ctx.workingDirectory.host = () => ({ id: 'remote' })
@@ -102,15 +103,24 @@ test('damaged, oversized and linked settings are not followed or replaced', asyn
     assert.equal((await send('preferences', { edit })).error, 'error')
     assert.equal(await readFile(path, 'utf8'), raw)
   }
-  await writeFile(path, JSON.stringify({ version: 1, pinned: [], recent: [], approved: [] }))
+  const valid = JSON.stringify({ version: 1, pinned: [], recent: [], approved: [] })
+  await writeFile(path, valid)
   assert.equal((await send('preferences', { edit })).preferences.shortcut, cmd.id)
   await rm(path)
-  await symlink(source, path)
-  const before = await readFile(source, 'utf8')
+  const target = join(root, 'other-settings.json')
+  await writeFile(target, valid)
+  await link(target, path)
   assert.equal((await send('preferences', { edit })).error, 'error')
-  assert.equal(await readFile(source, 'utf8'), before)
+  assert.equal(await readFile(path, 'utf8'), valid)
+  await rm(path)
+  await t.test('settings file symlink', async t => {
+    if (!await createFileSymlink(t, target, path)) return
+    assert.equal((await send('preferences', { edit })).error, 'error')
+    assert.equal(await readFile(path, 'utf8'), valid)
+  })
+  assert.equal(await readFile(target, 'utf8'), valid)
   await rm(dir, { recursive: true })
-  await symlink(project, dir, 'dir')
+  await symlink(project, dir, 'junction')
   assert.equal((await send('preferences', { edit })).error, 'error')
   assert.deepEqual(await readdir(project), ['package.json'])
   assert.equal(launches.length, 0)
