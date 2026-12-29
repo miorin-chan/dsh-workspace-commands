@@ -7,8 +7,10 @@ import { registerFetchRoute, jsonResponse, readJsonObjectBody } from '@miorin/ds
 import type { Command, Reply } from '../lib/protocol.ts'
 import { discover, revalidate, search } from './discovery.ts'
 import { Runner } from './runner.ts'
+import { workspacePreferences } from './preferences.ts'
+import { approvalKey, requiresReview } from '../lib/preferences.ts'
 
-export const inject = ['connection', 'sessions', 'workingDirectory', 'subprocess']
+export const inject = ['connection', 'sessions', 'workingDirectory', 'subprocess', 'storageDomain']
 
 interface State {
   root: string
@@ -18,6 +20,7 @@ interface State {
 }
 
 export function apply(ctx: Context) {
+  const preferences = workspacePreferences(ctx)
   const states = new Map<Session, State>()
   function release(session: Session) {
     const state = states.get(session)
@@ -40,13 +43,18 @@ export function apply(ctx: Context) {
     if (action === 'workspace') return { ok: true, root, runs: states.get(session)?.runner.list() ?? [] }
     const changed = { ok: false, error: 'changed' } as const
     if (root !== input.root) return changed
+    const sameWorkspace = () => !ctx.workingDirectory.host(session) && ctx.workingDirectory.get(session) === root
+      && ctx.sessions.get(session.id) === session
+    if (action === 'preferences') {
+      const prefs = await preferences(root, sameWorkspace, input.edit, states.get(session)?.commands)
+      return sameWorkspace() ? { ok: true, preferences: prefs, runs: [] } : changed
+    }
     if (action === 'catalog' || action === 'search') {
       if (!states.has(session)) states.set(session, { root, runner: new Runner(), commands: new Map() })
     }
     const state = states.get(session)
     if (!state) return changed
-    const current = () => states.get(session) === state && !ctx.workingDirectory.host(session)
-      && ctx.workingDirectory.get(session) === root && ctx.sessions.get(session.id) === session
+    const current = () => states.get(session) === state && sameWorkspace()
     if (action === 'catalog' && typeof input.dir === 'string') {
       const catalog = await discover(root, input.dir).catch(() => undefined)
       if (!current()) return changed
@@ -73,6 +81,11 @@ export function apply(ctx: Context) {
     if (action === 'run' && typeof id === 'string' && typeof revision === 'string') {
       // Never accept a command line or a directory from the browser. Re-read the selected definition.
       const command = state.commands.get(id)
+      if (input.skipConfirmation === true) {
+        const prefs = await preferences(root, current)
+        if (!command || requiresReview(command) || !prefs.approved.includes(approvalKey(command))
+          || input.shortcut === true && prefs.shortcut !== id) return changed
+      }
       const checked = command?.revision === revision && await revalidate(root, command)
       if (!checked || !current()) return changed
       const started = state.runner.start(ctx.subprocess, root, checked, current)
@@ -86,7 +99,7 @@ export function apply(ctx: Context) {
   registerFetchRoute(ctx, {
     path: '/api/workspace-commands', methods: ['POST'],
     async handle(request) {
-      const body = await readJsonObjectBody(request, { maxBytes: 16384, allowMissingContentType: false })
+      const body = await readJsonObjectBody(request, { maxBytes: 256 * 1024, allowMissingContentType: false })
       if (!body.ok) return body.response
       try { return jsonResponse(await dispatch(body.value)) }
       catch { return jsonResponse({ ok: false, error: 'error' }) }

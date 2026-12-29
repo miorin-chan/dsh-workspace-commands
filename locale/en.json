@@ -10,6 +10,7 @@
     "changed": "The command changed. Refresh and try again.",
     "remote": "Remote workspaces aren’t supported yet.",
     "error": "Operation failed",
+    "settingsError": "Couldn’t sync settings. Check .dsh/workspace-commands.json and refresh.",
     "unavailable": "This session can’t run workspace commands.",
     "busy": "Stop the running task first.",
     "search": "Search commands or projects",

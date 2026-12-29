@@ -55,7 +55,14 @@ The plugin cannot detect every side effect.
   Discovery has no fixed limit on folder depth or the number of folders and commands.
   It skips definition files over 256 KiB, symlinks, hidden folders, archives and common dependency and build folders.
   Includes and dynamic definitions are not evaluated.
-- Menu pins, the run button shortcut, recent commands and confirmations are local to this browser and workspace.
+- Each workspace saves menu pins, the run button shortcut, recent commands
+  and confirmation preferences in `.dsh/workspace-commands.json`.
+  Keep this file out of version control if you want these choices to stay private.
+  On first use, existing pins, shortcuts and recent commands migrate from this browser if the file is absent.
+  Use the bell again to skip confirmation.
+  This requires local approval in the current DSH profile and workspace.
+  Copying the file alone cannot grant approval.
+  Refresh the menu to reload changes from another window.
   Output stays in memory. Up to four different commands can run per session.
   Closing the panel leaves them running.
   A workspace change, session disposal or disabling the plugin stops them.

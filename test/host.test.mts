@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, symlink } from 'node:fs/promises'
+import { approvalEdit, approvalKey } from '../src/lib/preferences.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 // Load the exact Host artifact. Some parsers load in source tests but fail when bundled.
@@ -18,7 +19,9 @@ async function fixture(t) {
   const events = new Map()
   const launches = []
   let route
+  const trust = new Map()
   const ctx = {
+    storageDomain: { open: async () => ({ table: () => ({ get: key => trust.get(key), put: async (key, value) => trust.set(key, value) }), close() {} }) },
     sessions: { get: id => [session, second].find(item => item.id === id) },
     workingDirectory: { get: () => root, host: () => undefined },
     connection: { fetch: { register: spec => { route = spec; return () => { route = undefined } } } },
@@ -54,6 +57,64 @@ async function fixture(t) {
   const { catalog: { commands: [cmd] } } = await send('catalog', { dir: 'child' })
   return { ctx, send, launches, cmd, project, source, events, session, root, second }
 }
+
+test('settings are lazy, merge concurrent sessions and never give a copied approval authority', async t => {
+  const { send, cmd, root, second, project, launches, ctx } = await fixture(t)
+  const prefs = async (edit?, sessionId = 'local') => (await send('preferences', { edit, sessionId })).preferences
+  assert.deepEqual(await prefs(), { pinned: [], recent: [], approved: [] })
+  assert.deepEqual(await readdir(root), ['child'])
+  await Promise.all([prefs({ kind: 'pin', id: cmd.id, active: true }), prefs({ kind: 'shortcut', id: cmd.id }, second.id)])
+  await prefs({ kind: 'recent', id: cmd.id })
+  await prefs(approvalEdit(cmd, true))
+  const expected = { pinned: [cmd.id], recent: [cmd.id], shortcut: cmd.id, approved: [approvalKey(cmd)] }
+  assert.deepEqual(await prefs(undefined, second.id), expected)
+  assert.deepEqual(await prefs({ kind: 'import', pinned: [], recent: [] }), expected)
+  const dir = join(root, '.dsh'), path = join(dir, 'workspace-commands.json')
+  assert.deepEqual(await readdir(dir), ['workspace-commands.json'])
+  const text = await readFile(path, 'utf8')
+  assert.deepEqual(JSON.parse(text).shortcut, ['child', 'package.json', 'check'])
+  assert.ok(!text.includes(root) && !text.includes('echo ok'))
+  await mkdir(join(project, '.dsh'))
+  await writeFile(join(project, '.dsh', 'workspace-commands.json'), text)
+  ctx.workingDirectory.get = () => project
+  assert.equal((await send('preferences', { edit: { kind: 'shortcut' } })).error, 'changed')
+  assert.deepEqual((await send('preferences', { root: project })).preferences, { ...expected, approved: [] })
+  ctx.workingDirectory.get = () => root
+  await prefs(approvalEdit(cmd, false))
+  await writeFile(path, text)
+  assert.deepEqual((await prefs()).approved, [])
+  assert.equal((await send('run', { ...cmd, skipConfirmation: true })).error, 'changed')
+  assert.equal(launches.length, 0)
+})
+
+test('damaged, oversized and linked settings are not followed or replaced', async t => {
+  const { send, root, project, source, cmd, launches, ctx } = await fixture(t)
+  const dir = join(root, '.dsh'), path = join(dir, 'workspace-commands.json')
+  const edit = { kind: 'shortcut', id: cmd.id }
+  ctx.workingDirectory.host = () => ({ id: 'remote' })
+  assert.equal((await send('preferences', { edit })).error, 'remote')
+  ctx.workingDirectory.host = () => undefined
+  assert.equal((await send('preferences', { edit: { ...edit, id: JSON.stringify(['..', 'package.json', 'check']) } })).error, 'error')
+  assert.equal((await send('preferences', { edit: { kind: 'approval', id: cmd.id, key: 'forged' } })).error, 'error')
+  await mkdir(dir)
+  for (const raw of ['{', '{"version":2}', ' '.repeat(262145)]) {
+    await writeFile(path, raw)
+    assert.equal((await send('preferences', { edit })).error, 'error')
+    assert.equal(await readFile(path, 'utf8'), raw)
+  }
+  await writeFile(path, JSON.stringify({ version: 1, pinned: [], recent: [], approved: [] }))
+  assert.equal((await send('preferences', { edit })).preferences.shortcut, cmd.id)
+  await rm(path)
+  await symlink(source, path)
+  const before = await readFile(source, 'utf8')
+  assert.equal((await send('preferences', { edit })).error, 'error')
+  assert.equal(await readFile(source, 'utf8'), before)
+  await rm(dir, { recursive: true })
+  await symlink(project, dir, 'dir')
+  assert.equal((await send('preferences', { edit })).error, 'error')
+  assert.deepEqual(await readdir(project), ['package.json'])
+  assert.equal(launches.length, 0)
+})
 
 test('workspace lookup and parent browsing do not grant access to undiscovered commands', async t => {
   const { send, launches, cmd, root, second } = await fixture(t)

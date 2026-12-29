@@ -9,6 +9,7 @@
     "changed": "La commande a changé. Actualisez la liste et réessayez.",
     "remote": "Les espaces de travail distants ne sont pas encore pris en charge.",
     "error": "Échec de l’opération",
+    "settingsError": "Impossible de synchroniser les réglages. Vérifiez .dsh/workspace-commands.json et actualisez la vue.",
     "unavailable": "Cette session ne peut pas exécuter les commandes de l’espace de travail.",
     "busy": "Arrêtez d’abord la tâche en cours.",
     "search": "Rechercher une commande ou un projet",

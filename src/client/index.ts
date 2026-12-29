@@ -99,7 +99,7 @@ export function apply(ctx: Context) {
     })))
   function Trigger({ sessionId, t, useDocumentPortal, useSession }: Pick<PropsRuntime<typeof HEADER>, 'sessionId' | 'useDocumentPortal' | 'useSession'> & { t: Translate }) {
     const root = useSession((session: SessionSnapshot) => session.cwd) ?? ''
-    const { shortcut } = usePreferences(root)
+    const { prefs: { shortcut } } = usePreferences(root, sessionId)
     const ref = shortcut && commandRef(shortcut)
     return React.createElement(QuickMenu, {
       key: JSON.stringify([sessionId, root]), label: t('title'), Portal: useDocumentPortal(),

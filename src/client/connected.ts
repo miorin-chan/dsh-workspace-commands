@@ -2,7 +2,7 @@ import * as React from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { postJson } from '@miorin/dsh-http-bridge/client'
 import type { Action, Command, Folder, Page, Reply, Run, ViewProps } from '../lib/protocol.ts'
-import { afterLaunch, commandRef, isApproved } from './catalog.ts'
+import { commandRef, isApproved } from './catalog.ts'
 import { preferencesFor, updatePreferences } from './preferences.ts'
 import { View } from './view.ts'
 
@@ -29,16 +29,16 @@ export async function runShortcut(sessionId: string, root: string, id: string): 
   const reply = await send(sessionId, { action: 'catalog', root, dir: ref.dir })
   if (!reply.ok) return { root, error: reply.error }
   const command = reply.catalog?.commands.find(c => c.id === id)
-  const prefs = preferencesFor(root)
+  const prefs = await preferencesFor(root, sessionId)
   if (!command || reply.catalog?.root !== root || prefs.shortcut !== id) return { root, error: 'changed' }
   const current = reply.runs.find(r => r.command.id === id && r.status === 'running')
   if (current) return { root, page: { kind: 'output', run: current } }
   if (!isApproved(prefs, command)) return { root, page: { kind: 'review', command } }
-  const result = await send(sessionId, { action: 'run', root, id, revision: command.revision })
+  const result = await send(sessionId, { action: 'run', root, id, revision: command.revision, skipConfirmation: true, shortcut: true })
   if (!result.ok) return { root, error: result.error }
   const run = result.runs.find(r => r.id === result.started)
   if (!run) return { root, error: 'error' }
-  updatePreferences(root, old => afterLaunch(old, command))
+  void updatePreferences(root, sessionId, { kind: 'recent', id })
   return { root, page: { kind: 'output', run } }
 }
 
@@ -179,11 +179,11 @@ export function Connected({ ctx, sessionId, initial, ...props }: Props) {
   const [notice, setNotice] = React.useState(initial?.error)
   const error = state.error || notice
   return React.createElement(View, {
-    key: JSON.stringify([sessionId, root]), ...props, ...state,
+    key: JSON.stringify([sessionId, root]), sessionId, ...props, ...state,
     initialPage: initial?.root === root ? initial.page : undefined,
     error: error ? props.t(error) : '', loadFolder: store.loadFolder, searchWorkspace: store.searchWorkspace,
-    refresh: () => { setNotice(undefined); store.refresh() },
-    run: ({ id, revision }) => store.request({ action: 'run', root, id, revision }),
+    refresh: () => { setNotice(undefined); store.refresh(); void updatePreferences(root, sessionId) },
+    run: ({ id, revision }, skipConfirmation) => store.request({ action: 'run', root, id, revision, skipConfirmation }),
     stop: ({ id }) => { void store.request({ action: 'stop', root, id }) },
   })
 }

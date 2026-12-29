@@ -9,6 +9,7 @@
     "changed": "El comando cambió. Actualice la lista y vuelva a intentarlo.",
     "remote": "Los espacios de trabajo remotos aún no son compatibles.",
     "error": "Error en la operación",
+    "settingsError": "No se pudo sincronizar la configuración. Revise .dsh/workspace-commands.json y actualice la vista.",
     "unavailable": "Esta sesión no puede ejecutar comandos del espacio de trabajo.",
     "busy": "Detenga primero la tarea en curso.",
     "search": "Buscar comandos o proyectos",

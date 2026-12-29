@@ -10,6 +10,7 @@
     "changed": "命令已变更，刷新后重试。",
     "remote": "暂不支持远程工作区。",
     "error": "操作失败",
+    "settingsError": "设置同步失败，请检查 .dsh/workspace-commands.json 后刷新。",
     "unavailable": "当前会话无权运行工作区命令。",
     "busy": "已有任务在运行，先停止再试。",
     "search": "搜索命令或项目",

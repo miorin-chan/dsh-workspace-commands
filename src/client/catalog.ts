@@ -1,11 +1,5 @@
-import type { Command, Run } from '../lib/protocol.ts'
-
-export interface Preferences {
-  pinned: string[]
-  recent: string[]
-  approved: string[]
-  shortcut?: string
-}
+import type { Command, Preferences, Run } from '../lib/protocol.ts'
+import { approvalKey, requiresReview } from '../lib/preferences.ts'
 
 export function commandRef(id: string) {
   try {
@@ -29,35 +23,11 @@ export function readPreferences(raw: string | null): Preferences {
   }
 }
 
-export function approvalKey(command: Command): string {
-  return JSON.stringify([command.id, command.revision, command.argv])
-}
-
-// This filter only adds prompts. Even a benign-looking name may run arbitrary code.
-export function requiresReview(command: Command): boolean {
-  return !command.revision || /(?:publish|deploy|release|destroy|drop|reset|delete|purge|migrat|push|upload|clean|remove|truncate|uninstall|rollback|wipe|terraform|\brm\b)/i
-    .test([command.name, command.detail, ...command.argv].join(' '))
-}
-
 export const toggle = (ids: string[], id: string) => ids.includes(id)
   ? ids.filter(item => item !== id) : [id, ...ids]
 
 export function isApproved(prefs: Preferences, command: Command) {
   return !requiresReview(command) && prefs.approved.includes(approvalKey(command))
-}
-
-export function setApproval(prefs: Preferences, command: Command, remember: boolean): Preferences {
-  const key = approvalKey(command)
-  const approved = prefs.approved.filter(item => !item.startsWith(`[${JSON.stringify(command.id)},`))
-  if (remember && !requiresReview(command)) approved.unshift(key)
-  return { ...prefs, approved }
-}
-
-export function afterLaunch(prefs: Preferences, command: Command): Preferences {
-  return {
-    ...prefs,
-    recent: [command.id, ...prefs.recent.filter(id => id !== command.id)].slice(0, 10),
-  }
 }
 
 // Display a pasteable shell invocation without interpolating the script body.

@@ -27,9 +27,9 @@ const manifests = new Set([
   ...markers.map(([name]) => name),
 ])
 const lifecycle = /^(?:prepare|prepublishOnly|(?:pre|post)?(?:install|uninstall|publish|prepare|pack|version|restart|stop)|dependencies)$/
-const safeName = /^[\p{L}\p{N}_][\p{L}\p{N}_.:-]{0,127}$/u
+export const safeName = /^[\p{L}\p{N}_][\p{L}\p{N}_.:-]{0,127}$/u
 
-function allowedDirectory(part: string) {
+export function allowedDirectory(part: string) {
   return part.length > 0 && !part.startsWith('.') && !skipped.has(part)
     && !/[\\/:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(part)
 }

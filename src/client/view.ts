@@ -1,6 +1,7 @@
 import * as React from 'react'
-import type { Command, Page, Run, ViewProps } from '../lib/protocol.ts'
-import { afterLaunch, commandRef, groups, invocation, isApproved, requiresReview, search, setApproval, toggle } from './catalog.ts'
+import type { Command, Page, Preferences, Run, ViewProps } from '../lib/protocol.ts'
+import { approvalEdit, requiresReview } from '../lib/preferences.ts'
+import { commandRef, groups, invocation, isApproved, search, toggle } from './catalog.ts'
 import { updatePreferences, usePreferences } from './preferences.ts'
 import { styles } from './view-style.ts'
 
@@ -55,15 +56,14 @@ function Output({ run, t }: { run: Run; t: T }) {
       } }, run.output || t('noOutput')))
 }
 
-function Detail({ page, props, pending, launch, back }: {
-  page: Page; props: ViewProps; pending: boolean
+function Detail({ page, props, prefs, pending, launch, back }: {
+  page: Page; props: ViewProps; prefs: Preferences; pending: boolean
   launch(command: Command): void; back(): void
 }) {
   const { t, runs, stop, share, root } = props
   const run = page.kind === 'output' ? runs.find(item => item.id === page.run.id) ?? page.run : undefined
   const cmd = page.kind === 'review' ? page.command : page.run.command
   const directory = cmd.dir === '.' ? root : `${root.replace(/\/$/, '')}/${cmd.dir}`
-  const prefs = usePreferences(root)
   const approved = isApproved(prefs, cmd)
   const shortcut = prefs.shortcut === cmd.id
   const shortcutTitle = t(shortcut ? 'removeShortcut' : prefs.shortcut ? 'replaceShortcut' : 'shortcut')
@@ -79,10 +79,10 @@ function Detail({ page, props, pending, launch, back }: {
         h('small', null, cmd.tool)),
       !requiresReview(cmd) && h('button', { type: 'button', className: 'dwc-icon dwc-remember',
         title: t(approved ? 'restoreConfirmation' : 'remember'), 'aria-label': t('remember'), 'aria-pressed': approved,
-        onClick: () => updatePreferences(root, old => setApproval(old, cmd, !approved)) }, glyph(approved ? 'muted' : 'bell')),
+        onClick: () => updatePreferences(root, props.sessionId, approvalEdit(cmd, !approved)) }, glyph(approved ? 'muted' : 'bell')),
       h('button', { type: 'button', className: 'dwc-icon dwc-shortcut', title: shortcutTitle,
         'aria-label': t('shortcut'), 'aria-pressed': shortcut,
-        onClick: () => updatePreferences(root, old => ({ ...old, shortcut: shortcut ? undefined : cmd.id })) },
+        onClick: () => updatePreferences(root, props.sessionId, { kind: 'shortcut', id: shortcut ? undefined : cmd.id }) },
         glyph('bookmark', shortcut))),
     h('div', { className: 'dwc-card' },
       h('div', { className: 'dwc-head' }, h('code', { className: 'dwc-grow' }, line),
@@ -101,7 +101,7 @@ function Detail({ page, props, pending, launch, back }: {
 
 function Workspace(props: ViewProps) {
   const { root, commands, runs, compact, t, loading, error } = props
-  const prefs = usePreferences(root)
+  const { prefs, failed } = usePreferences(root, props.sessionId)
   const [query, setQuery] = React.useState('')
   const [limit, setLimit] = React.useState(80)
   const [expanded, setExpanded] = React.useState<string[]>([])
@@ -144,9 +144,9 @@ function Workspace(props: ViewProps) {
     if (page?.kind !== 'review' && !isApproved(prefs, cmd)) { setPage({ kind: 'review', command: cmd }); return }
     setPending(true)
     try {
-      const run = await props.run(cmd)
+      const run = await props.run(cmd, page?.kind !== 'review')
       if (run) {
-        updatePreferences(root, old => afterLaunch(old, cmd))
+        void updatePreferences(root, props.sessionId, { kind: 'recent', id: cmd.id })
         setPage({ kind: 'output', run })
       }
     } finally { setPending(false) }
@@ -192,10 +192,11 @@ function Workspace(props: ViewProps) {
       latest && !running && icon(latest.status, `${t('output')} · ${t(latest.status)}`, () => setPage({ kind: 'output', run: latest }), `dwc-${latest.status}`),
       running && icon('stop', t('stop'), () => props.stop(latest), 'dwc-failed'),
       shortcut ? removeShortcut()
-        : icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, old => ({ ...old, pinned: toggle(old.pinned, cmd.id) })), pinned ? 'dwc-pinned' : 'dwc-quiet'))
+        : icon('pin', t(pinned ? 'unpin' : 'pin'), () => updatePreferences(root, props.sessionId,
+          { kind: 'pin', id: cmd.id, active: !pinned }), pinned ? 'dwc-pinned' : 'dwc-quiet'))
   }
   function removeShortcut() {
-    return icon('bookmark', t('removeShortcut'), () => updatePreferences(root, old => ({ ...old, shortcut: undefined })), 'dwc-pinned')
+    return icon('bookmark', t('removeShortcut'), () => updatePreferences(root, props.sessionId, { kind: 'shortcut' }), 'dwc-pinned')
   }
   function header(label: string, count: number | undefined, key: string, open: boolean) {
     return h('button', { className: 'dwc-group', 'aria-expanded': open, onClick: () => {
@@ -246,7 +247,8 @@ function Workspace(props: ViewProps) {
   return h('div', { ref: node, className: 'dwc-view', 'data-compact': compact, onKeyDown: keyDown },
     h('style', null, styles),
     error && h('div', { role: 'alert', className: 'dwc-info dwc-failed' }, error),
-    page ? h(Detail, { key: page.kind === 'review' ? page.kind : page.run.id, page, props, pending, launch, back }) : h(React.Fragment, null,
+    failed && h('div', { role: 'alert', className: 'dwc-info dwc-failed' }, t('settingsError')),
+    page ? h(Detail, { key: page.kind === 'review' ? page.kind : page.run.id, page, props, prefs, pending, launch, back }) : h(React.Fragment, null,
       h('div', { className: 'dwc-head' },
         h('label', { className: 'dwc-search' }, glyph('search'),
           h('input', { ref: input, type: 'search', value: query, placeholder: t('search'), 'aria-label': t('search'),

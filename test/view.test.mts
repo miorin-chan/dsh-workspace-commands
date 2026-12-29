@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { JSDOM } from 'jsdom'
 import type { Command, Run, ViewProps } from '../src/lib/protocol.ts'
-import { approvalKey, setApproval, groups, readPreferences, requiresReview } from '../src/client/catalog.ts'
+import { groups, readPreferences } from '../src/client/catalog.ts'
+import { approvalEdit, approvalKey, editPreferences, requiresReview } from '../src/lib/preferences.ts'
 
 const build: Command = { id: 'web:build', dir: 'apps/web', name: 'build', source: 'package.json', tool: 'pnpm', argv: ['pnpm', 'run', 'build'], revision: 'v1', detail: 'tsc', internal: false }
 const deploy = { ...build, id: 'api:deploy', dir: 'apps/api', name: 'deploy', argv: ['npm', 'run', 'deploy'] }
@@ -21,7 +22,7 @@ test('all supported locales include the same runtime labels and only English and
 
 test('confirmation is tied to the manifest, project command and executable, and cannot be remembered for risky operations', () => {
   const empty = readPreferences('not valid JSON')
-  const approved = setApproval(empty, build, true)
+  const approved = editPreferences(empty, approvalEdit(build, true))
   assert.deepEqual(approved.recent, [])
   assert.deepEqual(approved.approved, [approvalKey(build)])
   for (const changed of [{ revision: 'v2' }, { id: 'api:build' }, { argv: ['bun', 'run', 'build'] }]) {
@@ -29,9 +30,9 @@ test('confirmation is tied to the manifest, project command and executable, and 
   }
   for (const risky of [deploy, { ...build, detail: 'npm publish' }, { ...build, name: 'db:reset' }]) {
     assert.ok(requiresReview(risky))
-    assert.deepEqual(setApproval(empty, risky, true).approved, [])
+    assert.deepEqual(editPreferences(empty, approvalEdit(risky, true)).approved, [])
   }
-  assert.deepEqual(setApproval(approved, build, false).approved, [])
+  assert.deepEqual(editPreferences(approved, approvalEdit(build, false)).approved, [])
 })
 
 test('quick menu deduplicates pinned, recent and running commands, but search still reaches hidden scripts', () => {
@@ -62,8 +63,17 @@ test('React menu and panel share pins, confirm keyboard launches, preserve run c
   const launches: Command[] = []
   const stopped: Run[] = []
   const drafts: string[] = []
+  const settings = new Map()
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const { root, edit } = JSON.parse(options.body)
+    const previous = settings.get(root) ?? readPreferences(null)
+    const preferences = edit ? editPreferences(previous, edit) : previous
+    settings.set(root, preferences)
+    return Response.json({ ok: true, preferences, runs: [] })
+  })
   const run: Run = { id: 'task', command: build, status: 'running', started: 1, output: 'checking' }
   const props: ViewProps = {
+    sessionId: 'local',
     root: '/work/apps/web', commands: [{ ...build, dir: '.' }, { ...deploy, dir: '.' }], runs: [], compact: false, loading: false, error: '',
     folders: new Map(), oversized: false, searching: false, loadFolder() {}, searchWorkspace: () => () => {},
     t: key => key, refresh() {}, openPanel() {}, share: text => drafts.push(text), stop: item => stopped.push(item),

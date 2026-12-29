@@ -34,22 +34,38 @@ export interface SearchBatch {
   oversized: boolean
 }
 
+export interface Preferences {
+  pinned: string[]
+  recent: string[]
+  approved: string[]
+  shortcut?: string
+}
+
+export type PreferenceEdit =
+  | { kind: 'pin', id: string, active: boolean }
+  | { kind: 'shortcut', id?: string }
+  | { kind: 'recent', id: string }
+  | { kind: 'approval', id: string, key?: string }
+  | { kind: 'import', pinned: string[], recent: string[], shortcut?: string }
+
 export type Action =
+  | { action: 'preferences', root: string, edit?: PreferenceEdit }
   | { action: 'workspace' }
   | { action: 'catalog', root: string, dir: string }
   | { action: 'search', root: string, cursor?: string }
   | { action: 'status', root: string }
-  | { action: 'run', root: string, id: string, revision: string }
+  | { action: 'run', root: string, id: string, revision: string, skipConfirmation?: boolean, shortcut?: boolean }
   | { action: 'stop', root: string, id: string }
 
 export type Reply =
-  | { ok: true, runs: Run[], root?: string, catalog?: Catalog, batch?: SearchBatch, started?: string }
+  | { ok: true, runs: Run[], root?: string, catalog?: Catalog, batch?: SearchBatch, started?: string, preferences?: Preferences }
   | { ok: false, error: 'unavailable' | 'remote' | 'changed' | 'busy' | 'error' | 'missing' }
 
 export type Page = { kind: 'review'; command: Command } | { kind: 'output'; run: Run }
 export type Folder = Catalog | 'loading' | 'missing' | 'error'
 
 export interface ViewProps {
+  sessionId: string
   root: string
   commands: Command[]
   folders: ReadonlyMap<string, Folder>
@@ -64,7 +80,7 @@ export interface ViewProps {
   error: string
   t(key: string): string
   refresh(): void
-  run(command: Command): Promise<Run | undefined>
+  run(command: Command, skipConfirmation: boolean): Promise<Run | undefined>
   stop(run: Run): void
   share(text: string): void
   openPanel(): void

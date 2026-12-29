@@ -9,6 +9,7 @@
     "changed": "Der Befehl wurde geändert. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
     "remote": "Remote-Arbeitsbereiche werden noch nicht unterstützt.",
     "error": "Aktion fehlgeschlagen",
+    "settingsError": "Einstellungen konnten nicht synchronisiert werden. Prüfen Sie .dsh/workspace-commands.json und aktualisieren Sie die Ansicht.",
     "unavailable": "Diese Sitzung darf keine Arbeitsbereichsbefehle ausführen.",
     "busy": "Beenden Sie zuerst die laufende Aufgabe.",
     "search": "Befehle oder Projekte suchen",

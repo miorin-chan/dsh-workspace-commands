@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { assertEightLocaleParity, createTestContext, installDomEnvironment, loadClientBundle } from '@miorin/dsh-plugin-test-kit'
 import type { SidebarRightTabDefinition } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { Command, Reply } from '../src/lib/protocol.ts'
+import type { Command, Preferences, Reply } from '../src/lib/protocol.ts'
+import { editPreferences } from '../src/lib/preferences.ts'
 
 const id = 'dsh-workspace-commands'
 const header = 'conversation.session.header.utilities'
@@ -59,12 +60,18 @@ function setup(t: TestContext, running = false) {
   } })
   const requests: { action: string; dir?: string; cursor?: string }[] = []
   const current = { ...command }
+  const settings = { prefs: { pinned: [], recent: [], approved: [] } as Preferences, fail: false }
   const nested = { ...command, dir: 'web/app', name: 'lint', id: JSON.stringify(['web/app', 'package.json', 'lint']) }
   t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
     const input = JSON.parse(String(options.body))
     requests.push(input)
     const { action, dir, cursor } = input
     const root = '/sample'
+    if (action === 'preferences') {
+      if (settings.fail) return Response.json({ ok: false, error: 'error' })
+      if (input.edit) settings.prefs = editPreferences(settings.prefs, input.edit)
+      return Response.json({ ok: true, preferences: settings.prefs, runs: [] })
+    }
     const status = running ? 'running' as const : requests.some(r => r.action === 'run') ? 'success' as const : 'failed' as const
     const runs = [{ id: 'r1', command: current, status, output: 'Build output', code: status === 'success' ? 0 : 1, started: 0, ended: 2 }]
     const result: Reply = action === 'workspace' ? { ok: true, root, runs }
@@ -88,7 +95,7 @@ function setup(t: TestContext, running = false) {
     assert.ok(target, selector)
     target.click()
   })
-  return { ctx, roots, click, mounted, binding, append, focus, opened, requests, current }
+  return { ctx, roots, click, mounted, binding, append, focus, opened, requests, current, settings }
 }
 
 // DSH creates one portal component per document, stable across header preference updates.
@@ -129,11 +136,11 @@ test('the utility dismisses on an outside pointer and routes All commands to the
   await roots.mountSlotAsync(ctx.slots.require(header), {
     locale: ctx.locale, ownerProps: utility,
   })
-  assert.deepEqual(requests, [])
+  assert.deepEqual(requests.map(r => r.action), ['preferences'])
   await click('.dsh-wc-trigger')
   assert.ok(document.querySelector('.dsh-wc-menu'))
   assert.equal(document.querySelectorAll('.dwc-head button').length, 1)
-  assert.deepEqual(requests.map(r => r.dir ?? r.action), ['workspace', '.'])
+  assert.deepEqual(requests.filter(r => r.action !== 'preferences').map(r => r.dir ?? r.action), ['workspace', '.'])
   await click('.dsh-wc-toggle')
   assert.ok(!document.querySelector('.dsh-wc-menu'))
   await click('.dsh-wc-toggle')
@@ -143,6 +150,28 @@ test('the utility dismisses on an outside pointer and routes All commands to the
   await click('.dwc-all')
   assert.deepEqual(opened, [id])
   assert.ok(!document.querySelector('.dsh-wc-menu'))
+})
+
+test('migration retries on storage failure and never imports browser approvals or launches a command', async t => {
+  const { ctx, roots, requests, settings, click } = setup(t)
+  const key = 'dsh-workspace-commands:v1:/sample'
+  localStorage.setItem(key, JSON.stringify({ pinned: [command.id], recent: [command.id], shortcut: command.id, approved: ['old'] }))
+  settings.fail = true
+  await roots.mountSlotAsync(ctx.slots.require(header), { locale: ctx.locale, ownerProps: utility })
+  await click('.dsh-wc-trigger')
+  assert.match(document.querySelector('[role=alert]')!.textContent!, /workspace-commands.json/)
+  assert.ok(localStorage.getItem(key))
+  settings.fail = false
+  await roots.act(async () => { window.dispatchEvent(new window.Event('focus')) })
+  assert.deepEqual(settings.prefs, { pinned: [command.id], recent: [command.id], shortcut: command.id, approved: [] })
+  assert.equal(localStorage.getItem(key), null)
+  assert.equal(document.querySelector('.dsh-wc-run')?.textContent, 'build')
+  assert.ok(!requests.some(r => r.action === 'run'))
+  settings.fail = true
+  await click('.dwc-shortcut-row .dwc-detail')
+  await click('.dwc-shortcut')
+  assert.ok(document.querySelector('.dwc-shortcut[aria-pressed=true]'))
+  assert.ok(document.querySelector('[role=alert]'))
 })
 
 test('output appends only to its visible session, and a refused draft edit keeps the result available', async t => {
