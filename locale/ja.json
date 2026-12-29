@@ -15,6 +15,7 @@
     "refresh": "更新",
     "openPanel": "すべてのコマンド",
     "shortcut": "実行ボタンにピン留めする",
+    "replaceShortcut": "実行ボタンのコマンドを変更",
     "removeShortcut": "実行ボタンからピン留めを解除",
     "back": "戻る",
     "loading": "コマンドを検索中…",

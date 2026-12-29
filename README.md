@@ -24,8 +24,8 @@ Disable or remove it in **Plugins**.
    Escape goes back. Refresh after edits.
 3. Click the small play button at the start of a row to run the command.
    Click the row to review or copy the command. The pin icon keeps a favorite in the menu.
-   Select **Pin to the run button**. Each workspace has one shortcut.
-   Select another command to replace it or clear the checkbox to remove it.
+   Click **Pin to the run button**. Each workspace has one shortcut.
+   Click **Replace run button shortcut** on another command or **Unpin from the run button** on the current one.
    Click the left side to run the command or the arrow on the right to open or close the menu.
 4. Pinning and confirmation settings save immediately, even if you leave without running the command.
    The shortcut still asks for confirmation unless you select **Skip confirmation for this command in this workspace**.

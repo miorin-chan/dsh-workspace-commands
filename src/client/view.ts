@@ -9,6 +9,8 @@ const paths = {
   search: 'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M12.5 12.5 18 18',
   refresh: 'M17 8a7 7 0 1 0 0 4 M17 3v5h-5',
   pin: 'm6 3 8 0-1 6 3 3v1H4v-1l3-3Z M10 13v5',
+  unpin: 'M3 3l14 14 M8 3h6l-1 6 3 3 M7 9l-3 3v1h9 M10 13v5',
+  swap: 'M3 6h14l-3-3 M17 14H3l3 3',
   run: 'M5 3 16 10 5 17Z', stop: 'M4 4h12v12H4z',
   running: 'M17 10a7 7 0 1 1-7-7 M10 6v4l3 2', success: 'm3 10 5 5 9-10',
   failed: 'm5 5 10 10m0-10L5 15', stopped: 'M5 5h10v10H5z',
@@ -61,6 +63,10 @@ function Detail({ page, props, pending, launch, back }: {
   const cmd = page.kind === 'review' ? page.command : page.run.command
   const directory = cmd.dir === '.' ? root : `${root.replace(/\/$/, '')}/${cmd.dir}`
   const prefs = usePreferences(root)
+  const shortcut = prefs.shortcut === cmd.id
+    ? { icon: 'unpin', label: 'removeShortcut', next: undefined } as const
+    : prefs.shortcut ? { icon: 'swap', label: 'replaceShortcut', next: cmd.id } as const
+    : { icon: 'pin', label: 'shortcut', next: cmd.id } as const
   const [copyState, setCopyState] = React.useState('')
   const line = invocation(cmd)
   const copy = async () => {
@@ -80,13 +86,11 @@ function Detail({ page, props, pending, launch, back }: {
       !requiresReview(cmd) && h('label', { className: 'dwc-check' },
         h('input', { type: 'checkbox', checked: isApproved(prefs, cmd), onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
           updatePreferences(root, old => setApproval(old, cmd, e.target.checked)) }), t('remember')),
-      h('label', { className: 'dwc-check' },
-        h('input', { type: 'checkbox', className: 'dwc-shortcut', checked: prefs.shortcut === cmd.id,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => updatePreferences(root, old => ({
-            ...old, shortcut: e.target.checked ? cmd.id : undefined,
-          })) }), t('shortcut')),
+      h('button', { type: 'button', className: 'dwc-action dwc-shortcut',
+        onClick: () => updatePreferences(root, old => ({ ...old, shortcut: shortcut.next })) },
+        glyph(shortcut.icon), t(shortcut.label)),
       h('div', { className: 'dwc-actions' },
-        run && h('button', { className: 'dwc-action', onClick: () => share(outputText(run, directory, t)) }, t('share')),
+        run && h('button', { className: 'dwc-action dwc-share', onClick: () => share(outputText(run, directory, t)) }, t('share')),
         run?.status === 'running'
           ? h('button', { className: 'dwc-action dwc-failed', onClick: () => stop(run) }, glyph('stop'), t('stop'))
           : h('button', { className: 'dwc-action dwc-primary', disabled: pending,

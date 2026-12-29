@@ -16,6 +16,7 @@
     "refresh": "Refresh",
     "openPanel": "All commands",
     "shortcut": "Pin to the run button",
+    "replaceShortcut": "Replace run button shortcut",
     "removeShortcut": "Unpin from the run button",
     "back": "Back",
     "loading": "Looking for commands…",

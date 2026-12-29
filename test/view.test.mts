@@ -104,7 +104,7 @@ test('React menu and panel share pins, confirm keyboard launches, preserve run c
   assert.deepEqual(stopped, [run])
   props.runs = [{ ...run, output: 'missing input', status: 'failed', code: 9 }]
   await render()
-  await click('.dwc-action')
+  await click('.dwc-share')
   assert.match(drafts[0], /pnpm run build[\s\S]+apps\/web[\s\S]+exit 9[\s\S]+missing input/)
   await key('Escape')
   assert.equal(quick().querySelector('.dwc-launch')?.textContent, '')
@@ -128,6 +128,7 @@ test('React menu and panel share pins, confirm keyboard launches, preserve run c
   assert.ok(quick().querySelector('[type=checkbox]'))
   await key('Escape')
   await click('[title*="deploy"]')
-  assert.ok(!quick().querySelector('[type=checkbox]:not(.dwc-shortcut)'))
+  assert.ok(!quick().querySelector('[type=checkbox]'))
+  assert.ok(quick().querySelector('button.dwc-shortcut'))
   assert.ok(quick().querySelector('.dwc-primary'))
 })

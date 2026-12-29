@@ -53,6 +53,7 @@ export const styles = `
 .dwc-card .dwc-caption { font-size:12px; color:var(--muted); user-select:text }
 .dwc-view .dwc-actions { gap:6px; flex-wrap:wrap; justify-content:flex-end }
 .dwc-view .dwc-action { padding:4px 10px; border:1px solid var(--line); font-weight:500 }
+.dwc-view .dwc-shortcut { align-self:flex-start; max-width:100%; font-size:12px }
 .dwc-view .dwc-primary { background:var(--fg); color:var(--dsw-alias-bg-base) }
 @media (hover: hover) {
   .dwc-view button:not(:disabled):hover, .dwc-row:hover { background:var(--soft) }

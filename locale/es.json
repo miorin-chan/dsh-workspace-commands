@@ -15,6 +15,7 @@
     "refresh": "Actualizar",
     "openPanel": "Todos los comandos",
     "shortcut": "Fijar al botón de ejecución",
+    "replaceShortcut": "Reemplazar el comando del botón de ejecución",
     "removeShortcut": "Desfijar del botón de ejecución",
     "back": "Volver",
     "loading": "Buscando comandos…",
