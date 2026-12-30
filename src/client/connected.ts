@@ -1,5 +1,5 @@
 import * as React from 'react'
-import type { Context } from '@deepseek-ai/cordis'
+import type { PluginContext } from './index.ts'
 import { postJson } from '@miorin/dsh-http-bridge/client'
 import type { Action, Command, Folder, Page, Reply, Run, ViewProps } from '../lib/protocol.ts'
 import { commandRef, isApproved } from './catalog.ts'
@@ -8,7 +8,7 @@ import { View } from './view.ts'
 
 export interface ShortcutResult { root: string; page?: Page; error?: string }
 type Props = Pick<ViewProps, 'compact' | 't' | 'share' | 'openPanel'> & {
-  ctx: Context; sessionId: string; initial?: ShortcutResult
+  ctx: PluginContext; sessionId: string; initial?: ShortcutResult
 }
 type State = Pick<ViewProps, 'root' | 'commands' | 'folders' | 'runs' | 'loading' | 'error' | 'oversized' | 'searching'>
 const empty: State = { root: '', commands: [], folders: new Map(), runs: [], loading: true, error: '', oversized: false, searching: false }
@@ -157,8 +157,8 @@ function createStore(sessionId: string) {
   }
 }
 
-const stores = new WeakMap<Context, Map<string, ReturnType<typeof createStore>>>()
-function storeFor(ctx: Context, sessionId: string) {
+const stores = new WeakMap<PluginContext, Map<string, ReturnType<typeof createStore>>>()
+function storeFor(ctx: PluginContext, sessionId: string) {
   const sessions = stores.get(ctx) ?? new Map<string, ReturnType<typeof createStore>>()
   stores.set(ctx, sessions)
   const store = sessions.get(sessionId) ?? createStore(sessionId)

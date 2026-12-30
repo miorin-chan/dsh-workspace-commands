@@ -83,7 +83,7 @@ async function save(dir: string, path: string, text: string, current: () => bool
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 
-export function workspacePreferences(ctx: Context) {
+export function workspacePreferences(ctx: Pick<Context, 'storageDomain' | 'effect'>) {
   // Workspace files are untrusted. Only the digest of the locally accepted approvals lives outside them.
   const domain = ctx.storageDomain.open({
     name: 'workspace_commands', version: 1, tables: { trust: { valueSchema: z.string() } },

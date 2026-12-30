@@ -41,10 +41,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-export const inject = ['locale', 'slots', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'conversation']
+export const inject = [
+  'locale', 'slots', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'conversation',
+] satisfies (keyof Context)[]
+
+export type PluginContext = Pick<Context, (typeof inject)[number] | 'effect'>
 
 interface CommandsProps {
-  ctx: Context
+  ctx: PluginContext
   sessionId: SessionId
   t: Translate
   compact: boolean
@@ -79,7 +83,7 @@ function Commands({ ctx, sessionId, t, compact, close, initial }: CommandsProps)
     React.createElement(Connected, { ctx, sessionId, compact, openPanel, initial, share, t }))
 }
 
-export function apply(ctx: Context) {
+export function apply(ctx: PluginContext) {
   ctx.effect(() => ctx.locale.register(NS, {
     en: en.ui, zh: zh.ui, ja: ja.ui, de: de.ui, es: es.ui, fr: fr.ui, pt: pt.ui, ru: ru.ui,
   }))

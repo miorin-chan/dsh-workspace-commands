@@ -10,7 +10,11 @@ import { Runner } from './runner.ts'
 import { workspacePreferences } from './preferences.ts'
 import { approvalKey, requiresReview } from '../lib/preferences.ts'
 
-export const inject = ['connection', 'sessions', 'workingDirectory', 'subprocess', 'storageDomain']
+export const inject = [
+  'connection', 'sessions', 'workingDirectory', 'subprocess', 'storageDomain',
+] satisfies (keyof Context)[]
+
+type PluginContext = Pick<Context, (typeof inject)[number] | 'effect' | 'on'>
 
 interface State {
   root: string
@@ -19,7 +23,7 @@ interface State {
   search?: { batches: ReturnType<typeof search>; cursor?: string }
 }
 
-export function apply(ctx: Context) {
+export function apply(ctx: PluginContext) {
   const preferences = workspacePreferences(ctx)
   const states = new Map<Session, State>()
   function release(session: Session) {
