@@ -17,7 +17,7 @@ Atlas Universe lists the plugin under **Workspaces and files** and shows the not
 
 ## Find and run a command
 
-1. Click the play icon in the session header or, before the first message, in the composer toolbar.
+1. Click the play icon at the top right of the home screen or in the session header.
    Click again to close the menu.
    It shows commands from the workspace root, pins and recent commands.
 2. Choose **All commands** to browse the right sidebar.

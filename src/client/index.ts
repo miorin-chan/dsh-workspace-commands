@@ -3,7 +3,7 @@ import * as React from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { ConversationSnapshot } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -24,13 +24,20 @@ import { CommandIcon, QuickMenu } from './entry-menu.ts'
 
 const NS = 'dsh-workspace-commands'
 const HEADER = 'conversation.session.header.utilities'
-const COMPOSER = 'conversation.input.left'
+const FRAME = 'conversation.hero.frame'
+const HOME = 'dsh-workspace-commands.home'
 const TAB = 'sidebar.right.pane.tab'
 const TITLE = 'sidebar.right.pane.tab.title'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     'dsh-workspace-commands': string
+  }
+}
+
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+  interface SlotMap {
+    [HOME]: { kind: 'single'; scope: 'session-maybe' }
   }
 }
 
@@ -97,8 +104,8 @@ export function apply(ctx: Context) {
           style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
         }, t('title')))
     })))
-  function Trigger({ sessionId, t, useDocumentPortal, useSession }: Pick<PropsRuntime<typeof HEADER>, 'sessionId' | 'useDocumentPortal' | 'useSession'> & { t: Translate }) {
-    const root = useSession((session: SessionSnapshot) => session.cwd) ?? ''
+  function Trigger({ sessionId, t, useDocumentPortal, root }:
+    Pick<PropsRuntime<typeof HEADER>, 'sessionId' | 'useDocumentPortal'> & { t: Translate; root: string }) {
     const { prefs: { shortcut } } = usePreferences(root, sessionId)
     const ref = shortcut && commandRef(shortcut)
     return React.createElement(QuickMenu, {
@@ -112,13 +119,21 @@ export function apply(ctx: Context) {
   }
   ctx.effect(() => ctx.slots.inject(HEADER, () => ctx.slots.register({
     name: HEADER, id: NS, order: -20, locale: NS, label: title,
-  }, Trigger)))
-  // The native ConversationHeader omits its utilities until a first prompt or active view.
-  ctx.effect(() => ctx.slots.inject(COMPOSER, () => ctx.slots.register({
-    name: COMPOSER, id: NS, order: 20, locale: NS, label: title,
-  }, function BlankSession({ useSession, useConversation, sessionId, t, useDocumentPortal }) {
-    const blank = useSession((s: SessionSnapshot) => s.blank && !s.running && !s.promptAttempted)
-    const idle = useConversation((c: ConversationSnapshot) => c.activeTargets.size === 0)
-    return blank && idle ? React.createElement(Trigger, { sessionId, t, useDocumentPortal, useSession }) : null
+  }, function Header({ useSession, sessionId, t, useDocumentPortal }) {
+    const root = useSession((s: SessionSnapshot) => s.cwd) ?? ''
+    return React.createElement(Trigger, { sessionId, t, useDocumentPortal, root })
+  })))
+  // The home hides header utilities. Keep its scroll body mounted and leave the corner slot to the sidebar.
+  ctx.effect(() => ctx.slots.inject(FRAME, () => ctx.slots.register({
+    name: FRAME, id: NS, order: -20, children: { [HOME]: { kind: 'single', scope: 'session-maybe' } },
+  }, function HomeFrame({ hero, children, renderSlot }) {
+    return React.createElement(React.Fragment, null, hero && renderSlot(HOME, {}), children)
+  })))
+  ctx.effect(() => ctx.slots.inject(HOME, () => ctx.slots.register({
+    name: HOME, locale: NS,
+  }, function Home({ useSession, sessionId, t, useDocumentPortal }) {
+    const root = useSession((s: SessionSnapshot | undefined) => s?.blank ? s.cwd : undefined)
+    return sessionId && root ? React.createElement('div', { className: 'dsh-wc-home' },
+      React.createElement(Trigger, { sessionId, t, useDocumentPortal, root })) : null
   })))
 }

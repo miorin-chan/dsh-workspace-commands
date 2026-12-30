@@ -18,7 +18,7 @@
       "id": "enabled",
       "control": "switch",
       "group": "@miorin/dsh-atlas-profile#workspace",
-      "surface": ["titlebar", "composer", "right"],
+      "surface": ["titlebar", "right"],
       "title": {
         "en": "Workspace commands",
         "zh": "工作区命令",
@@ -42,14 +42,14 @@
       "landmark": {
         "anchor": "workspace-commands",
         "text": {
-          "en": "Open the commands menu in the session header. Before the first message, look in the composer toolbar.",
-          "zh": "在会话顶栏打开命令菜单。发送第一条消息前，入口在输入框工具栏。",
-          "ja": "セッションのヘッダーからコマンドメニューを開きます。最初のメッセージを送信する前は入力欄のツールバーにあります。",
-          "de": "Öffnen Sie das Befehlsmenü in der Kopfzeile der Sitzung. Vor der ersten Nachricht finden Sie es in der Symbolleiste des Eingabefelds.",
-          "es": "Abra el menú de comandos en la cabecera de la sesión. Antes del primer mensaje está en la barra de herramientas del cuadro de texto.",
-          "fr": "Ouvrez le menu des commandes dans l’en-tête de session. Avant le premier message, il se trouve dans la barre d’outils de la zone de saisie.",
-          "pt": "Abra o menu de comandos no cabeçalho da sessão. Antes da primeira mensagem, ele fica na barra de ferramentas da caixa de texto.",
-          "ru": "Откройте меню команд в заголовке сеанса. До отправки первого сообщения оно находится на панели инструментов поля ввода."
+          "en": "Open the commands menu at the top right of the home screen or in the session header.",
+          "zh": "在主屏幕右上角或会话顶栏打开命令菜单。",
+          "ja": "ホーム画面の右上またはセッションのヘッダーからコマンドメニューを開きます。",
+          "de": "Öffnen Sie das Befehlsmenü oben rechts auf dem Startbildschirm oder in der Kopfzeile der Sitzung.",
+          "es": "Abra el menú de comandos en la esquina superior derecha de la pantalla de inicio o en la cabecera de la sesión.",
+          "fr": "Ouvrez le menu des commandes en haut à droite de l’écran d’accueil ou dans l’en-tête de session.",
+          "pt": "Abra o menu de comandos no canto superior direito da tela inicial ou no cabeçalho da sessão.",
+          "ru": "Откройте меню команд в правом верхнем углу главного экрана или в заголовке сеанса."
         }
       },
       "options": [

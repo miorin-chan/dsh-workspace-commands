@@ -8,7 +8,7 @@ import { editPreferences } from '../src/lib/preferences.ts'
 
 const id = 'dsh-workspace-commands'
 const header = 'conversation.session.header.utilities'
-const composer = 'conversation.input.left'
+const frame = 'conversation.hero.frame'
 const tab = 'sidebar.right.pane.tab'
 const bundle = loadClientBundle(new URL('../client.js', import.meta.url), { expectedId: `@miorin/${id}` })
 
@@ -103,32 +103,35 @@ const Portal = ({ children }: { children: unknown }) => children
 const utility = { sessionId: 's1', useDocumentPortal: () => Portal,
   useSession: (select: (session: { cwd: string }) => unknown) => select({ cwd: '/sample' }) }
 
-test('the empty session offers commands above the composer until the normal header takes over', async t => {
+test('the standalone home keeps commands outside the composer until the normal header takes over', async t => {
   const { ctx, roots, click } = setup(t)
-  const session = { blank: true, running: false, promptAttempted: false, cwd: '/sample' }
-  const conversation = { activeTargets: new Set<string>() }
-  const render = () => bundle.createSlotElement(ctx.slots.require(composer), {
-    locale: ctx.locale, ownerProps: {
-      ...utility,
-      useSession: (select: (s: typeof session) => boolean) => select(session),
-      useConversation: (select: (c: typeof conversation) => boolean) => select(conversation),
+  assert.ok(!ctx.slots.has('conversation.input.left'))
+  assert.ok(!ctx.slots.has('conversation.session.header.corner'))
+  const render = (hero: boolean, sessionId?: string, blank = true) => bundle.createSlotElement(ctx.slots.require(frame), {
+    ownerProps: {
+      hero, children: 'Conversation',
+      renderSlot: (name: string) => bundle.createSlotElement(ctx.slots.require(name), {
+        locale: ctx.locale, ownerProps: {
+          ...utility, sessionId,
+          useSession: (select: (s?: { cwd: string; blank: boolean }) => unknown) =>
+            select(sessionId ? { cwd: '/sample', blank } : undefined),
+        },
+      }),
     },
   })
-  const view = await roots.mountAsync(render())
+  const view = await roots.mountAsync(render(true))
+  assert.ok(!document.querySelector('.dsh-wc-trigger'))
+  await roots.act(async () => view.rerender(render(true, 's1')))
   const button = document.querySelector<HTMLButtonElement>('.dsh-wc-trigger')!
   assert.equal(button.dataset.atlasLandmark, 'workspace-commands')
-  Object.defineProperty(document.documentElement, 'clientHeight', { value: 720 })
-  button.getBoundingClientRect = () => new window.DOMRect(100, 500, 28, 28)
+  assert.ok(document.body.textContent?.includes('Conversation'))
   await click('.dsh-wc-trigger')
-  const layer = document.querySelector<HTMLElement>('.dsh-wc-menu')!
-  assert.equal(layer.style.bottom, '226px')
-  conversation.activeTargets.add('chat')
-  view.rerender(render())
+  assert.ok(document.querySelector('.dsh-wc-menu'))
+  view.rerender(render(true, 's1', false))
   assert.ok(!document.querySelector('.dsh-wc-trigger,.dsh-wc-menu'))
-  conversation.activeTargets.clear()
-  session.promptAttempted = true
-  view.rerender(render())
+  view.rerender(render(false, 's1'))
   assert.ok(!document.querySelector('.dsh-wc-trigger'))
+  assert.equal(document.body.textContent, 'Conversation')
 })
 
 test('the utility dismisses on an outside pointer and routes All commands to the current session', async t => {

@@ -31,12 +31,27 @@ await runDisposableWebProfile({
     await page.click(bySel(selector))
   }
   const menu = '.dsh-wc-menu'
+  async function checkHome() {
+    await page.waitFor(visible('.dsh-wc-toggle'))
+    assert.ok(await page.eval(`(() => {
+      const button = document.querySelector('.dsh-wc-toggle')
+      const rect = button.getBoundingClientRect()
+      const header = document.querySelector('header:has([data-conversation-header-corner])').getBoundingClientRect()
+      const sidebar = document.querySelector('[data-sidebar-right-expand]')?.getBoundingClientRect()
+      return document.querySelectorAll('.dsh-wc-toggle').length === 1 && !button.closest('[data-composer-seat]') &&
+        rect.top >= header.top && rect.bottom <= header.bottom && header.right - rect.right <= 52 &&
+        (!sidebar || (rect.right <= sidebar.left && Math.abs(rect.top - sidebar.top) <= 2)) &&
+        document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('button') === button
+    })()`), 'One clickable home trigger beside the sidebar control, outside the composer')
+  }
   try {
     await dismissWelcomeNotice(page)
+    await checkHome()
     if (!process.argv.includes('--blank')) {
       await page.typeInto('[data-composer-input]', 'Studio')
       await page.key('Enter')
       await page.waitFor(`document.querySelector('header .dsh-wc-trigger') && document.body.innerText.includes('15 tok')`, 10000)
+      assert.equal(await page.eval(`document.querySelectorAll('.dsh-wc-toggle').length`), 1)
     }
     await page.typeInto('[data-composer-input]', 'Existing draft')
     await click('.dsh-wc-trigger')
@@ -49,6 +64,7 @@ await runDisposableWebProfile({
     if (process.argv.includes('--narrow')) {
       await page.session.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, mobile: false, deviceScaleFactor: 1 })
       await page.waitFor(`document.querySelector('${menu}')?.getBoundingClientRect().right <= innerWidth`)
+      if (process.argv.includes('--blank')) await checkHome()
       assert.ok(await page.eval(`[...document.querySelectorAll('.dwc-view,.dwc-scroll')].every(el=>el.scrollWidth<=el.clientWidth)`))
       await page.session.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 860, mobile: false, deviceScaleFactor: 1 })
       await page.waitFor(`document.querySelector('${menu}')?.getBoundingClientRect().width === 396`)
@@ -75,6 +91,7 @@ await runDisposableWebProfile({
     await click('.dwc-row .dwc-detail')
     await click('.dwc-shortcut')
     await page.waitFor(visible('.dsh-wc-run'))
+    if (process.argv.includes('--blank')) await checkHome()
     await click('.dsh-wc-toggle')
     await click('.dsh-wc-run')
     await page.waitFor(visible('.dwc-title .dwc-shortcut[aria-pressed=true]'))

@@ -1,9 +1,14 @@
-/** The header and composer keep only the trigger. DSH's portal supplies the mount document and keyboard routing. */
+/** DSH's portal supplies the menu's mount document and keyboard routing. */
 import * as React from 'react'
 import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutResult } from './connected.ts'
 
 const style = `
+/* The home frame starts just below the 30px title row. Leave 12px + 28px + 8px for the sidebar button. */
+.dsh-wc-home {
+  position:absolute; bottom:100%; right:48px; height:30px; display:flex; align-items:center;
+  -webkit-app-region:no-drag;
+}
 .dsh-wc-trigger {
   display:inline-flex; align-items:center; justify-content:center; flex:none; width:28px; height:28px;
   padding:0; border:0; border-radius:var(--dsw-radius-sm); cursor:pointer; color:var(--dsw-alias-label-secondary);
