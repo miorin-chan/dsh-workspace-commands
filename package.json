@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-workspace-commands",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Find project commands in the session header or sidebar, pin favorites and run them on your machine.",
   "type": "module",
